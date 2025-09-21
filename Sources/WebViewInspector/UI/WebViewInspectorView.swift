@@ -9,7 +9,7 @@
 import UIKit
 
 /// Main inspector view containing all UI components
-public class WebViewInspectorView: UIView {
+public class WebViewInspectorView: UIView, UITableViewDataSource, UITableViewDelegate, UITextViewDelegate {
 
     // MARK: - Properties
 
@@ -35,22 +35,33 @@ public class WebViewInspectorView: UIView {
     private var headerControlsTrailingConstraint: NSLayoutConstraint!
     private var isHeaderControlsAttached = true
 
+    private var webViewSelectorHeaderContainer: UIView!
     private var webViewSelectorContainer: UIView!
     private var webViewSelectorButton: UIButton!
     private var webViewDropdownMenu: UIMenu?
     private var webViewSelectorHeaderLabel: UILabel!
 
+    private var consoleInputHeaderContainer: UIView!
     private var consoleContainer: UIView!
     private var consoleTextView: UITextView!
     private var clearButton: UIButton!
     private var consoleOutputHeaderLabel: UILabel!
+    private var consoleOutputHeaderContainer: UIView!
     private var consoleHeaderStack: UIStackView!
 
     private var inputContainer: UIView!
     private var scriptTextView: UITextView!
     private var executeButton: UIButton!
-    private var historyButton: UIButton!
     private var consoleInputHeaderLabel: UILabel!
+
+    private var historyPopoverContainer: UIView!
+    private var historyTableView: UITableView!
+    private var historyPopoverHeightConstraint: NSLayoutConstraint!
+    private var historyPopoverBottomConstraint: NSLayoutConstraint!
+    private var historyTableTopConstraint: NSLayoutConstraint!
+    private var historyTableBottomConstraint: NSLayoutConstraint!
+    private var historyEmptyLabel: UILabel!
+    private var historyEntries: [(title: String, metadata: String, script: String)] = []
 
     private struct VisibilityConstraintRecord {
         let constraint: NSLayoutConstraint
@@ -199,6 +210,77 @@ public class WebViewInspectorView: UIView {
         addSubview(contentStackView)
     }
 
+    private func setupHistoryPopover() {
+        historyPopoverContainer = UIView()
+        historyPopoverContainer.translatesAutoresizingMaskIntoConstraints = false
+        historyPopoverContainer.backgroundColor = WebViewInspectorColors.panelBackground
+        historyPopoverContainer.layer.cornerRadius = 8
+        historyPopoverContainer.layer.borderWidth = 1
+        historyPopoverContainer.layer.borderColor = WebViewInspectorColors.accentBorder.cgColor
+        historyPopoverContainer.layer.shadowColor = UIColor.black.cgColor
+        historyPopoverContainer.layer.shadowOpacity = 0.25
+        historyPopoverContainer.layer.shadowRadius = 6
+        historyPopoverContainer.layer.shadowOffset = CGSize(width: 0, height: 4)
+        historyPopoverContainer.clipsToBounds = false
+        historyPopoverContainer.isHidden = true
+
+        addSubview(historyPopoverContainer)
+
+        historyTableView = UITableView()
+        historyTableView.translatesAutoresizingMaskIntoConstraints = false
+        historyTableView.dataSource = self
+        historyTableView.delegate = self
+        historyTableView.backgroundColor = .clear
+        historyTableView.separatorColor = WebViewInspectorColors.separator.withAlphaComponent(0.5)
+        historyTableView.layer.cornerRadius = 6
+        historyTableView.tableFooterView = UIView()
+        historyTableView.showsVerticalScrollIndicator = false
+        historyTableView.rowHeight = 28
+        historyTableView.estimatedRowHeight = 28
+        historyTableView.register(UITableViewCell.self, forCellReuseIdentifier: "HistoryCell")
+        historyPopoverContainer.addSubview(historyTableView)
+
+        historyEmptyLabel = UILabel()
+        historyEmptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        historyEmptyLabel.text = "No saved scripts yet"
+        historyEmptyLabel.textColor = WebViewInspectorColors.secondaryText
+        historyEmptyLabel.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize, weight: .regular)
+        historyEmptyLabel.textAlignment = .center
+        historyEmptyLabel.isHidden = true
+        historyPopoverContainer.addSubview(historyEmptyLabel)
+
+        historyTableTopConstraint = historyTableView.topAnchor.constraint(equalTo: historyPopoverContainer.topAnchor, constant: 4)
+        let historyTableLeadingConstraint = historyTableView.leadingAnchor.constraint(equalTo: historyPopoverContainer.leadingAnchor, constant: 4)
+        let historyTableTrailingConstraint = historyTableView.trailingAnchor.constraint(equalTo: historyPopoverContainer.trailingAnchor, constant: -4)
+        historyTableBottomConstraint = historyTableView.bottomAnchor.constraint(equalTo: historyPopoverContainer.bottomAnchor, constant: -4)
+
+        NSLayoutConstraint.activate([
+            historyTableLeadingConstraint,
+            historyTableTrailingConstraint
+        ])
+
+        historyTableTopConstraint.isActive = false
+        historyTableBottomConstraint.isActive = false
+
+        NSLayoutConstraint.activate([
+            historyEmptyLabel.centerXAnchor.constraint(equalTo: historyPopoverContainer.centerXAnchor),
+            historyEmptyLabel.centerYAnchor.constraint(equalTo: historyPopoverContainer.centerYAnchor)
+        ])
+
+        historyPopoverHeightConstraint = historyPopoverContainer.heightAnchor.constraint(equalToConstant: 0)
+        historyPopoverHeightConstraint.isActive = true
+
+        historyPopoverBottomConstraint = historyPopoverContainer.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        historyPopoverBottomConstraint.priority = UILayoutPriority(950)
+
+        NSLayoutConstraint.activate([
+            historyPopoverContainer.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4),
+            historyPopoverContainer.leadingAnchor.constraint(equalTo: scriptTextView.leadingAnchor),
+            historyPopoverContainer.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
+            historyPopoverBottomConstraint
+        ])
+    }
+
     private func createHeaderButton(title: String, action: Selector) -> UIButton {
         let button = UIButton(type: .system)
         button.setTitle(title, for: .normal)
@@ -223,8 +305,10 @@ public class WebViewInspectorView: UIView {
     }
 
     private func setupWebViewSelector() {
-        webViewSelectorHeaderLabel = createSectionLabel("Active WebView:")
-        contentStackView.addArrangedSubview(webViewSelectorHeaderLabel)
+        let header = makeSectionHeader("Active WebView:")
+        webViewSelectorHeaderContainer = header.container
+        webViewSelectorHeaderLabel = header.label
+        contentStackView.addArrangedSubview(webViewSelectorHeaderContainer)
 
         webViewSelectorContainer = UIView()
         webViewSelectorContainer.backgroundColor = WebViewInspectorColors.panelBackground
@@ -252,11 +336,10 @@ public class WebViewInspectorView: UIView {
 
     private func setupConsoleView() {
         consoleOutputHeaderLabel = createSectionLabel("Console Output")
-
         clearButton = UIButton(type: .system)
         clearButton.setTitle("Clear", for: .normal)
         clearButton.setTitleColor(WebViewInspectorColors.buttonText, for: .normal)
-        clearButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize)
+        clearButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.verySmallFontSize, weight: .semibold)
         clearButton.backgroundColor = WebViewInspectorColors.buttonBackground
         clearButton.layer.cornerRadius = 4
         clearButton.addTarget(self, action: #selector(clearConsoleButtonTapped), for: .touchUpInside)
@@ -267,7 +350,10 @@ public class WebViewInspectorView: UIView {
         consoleHeaderStack.alignment = .center
         consoleHeaderStack.spacing = 8
         consoleHeaderStack.translatesAutoresizingMaskIntoConstraints = false
-        contentStackView.addArrangedSubview(consoleHeaderStack)
+        consoleOutputHeaderContainer = UIView()
+        consoleOutputHeaderContainer.translatesAutoresizingMaskIntoConstraints = false
+        consoleOutputHeaderContainer.addSubview(consoleHeaderStack)
+        contentStackView.addArrangedSubview(consoleOutputHeaderContainer)
 
         consoleContainer = UIView()
         consoleContainer.backgroundColor = WebViewInspectorColors.panelBackground
@@ -289,8 +375,10 @@ public class WebViewInspectorView: UIView {
     }
 
     private func setupInputView() {
-        consoleInputHeaderLabel = createSectionLabel("Console:")
-        contentStackView.addArrangedSubview(consoleInputHeaderLabel)
+        let consoleHeader = makeSectionHeader("Console:")
+        consoleInputHeaderContainer = consoleHeader.container
+        consoleInputHeaderLabel = consoleHeader.label
+        contentStackView.addArrangedSubview(consoleInputHeaderContainer)
 
         inputContainer = UIView()
         inputContainer.backgroundColor = WebViewInspectorColors.panelBackground
@@ -307,6 +395,7 @@ public class WebViewInspectorView: UIView {
         scriptTextView.layer.borderColor = WebViewInspectorColors.accentBorder.cgColor
         scriptTextView.text = "console.log('Hello from Inspector!');"
         scriptTextView.translatesAutoresizingMaskIntoConstraints = false
+        scriptTextView.delegate = self
         inputContainer.addSubview(scriptTextView)
 
         // Execute button
@@ -320,16 +409,7 @@ public class WebViewInspectorView: UIView {
         executeButton.translatesAutoresizingMaskIntoConstraints = false
         inputContainer.addSubview(executeButton)
 
-        // History button
-        historyButton = UIButton(type: .system)
-        historyButton.setTitle("History", for: .normal)
-        historyButton.setTitleColor(WebViewInspectorColors.buttonText, for: .normal)
-        historyButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize)
-        historyButton.backgroundColor = WebViewInspectorColors.buttonBackground
-        historyButton.layer.cornerRadius = 4
-        historyButton.addTarget(self, action: #selector(historyButtonTapped), for: .touchUpInside)
-        historyButton.translatesAutoresizingMaskIntoConstraints = false
-        inputContainer.addSubview(historyButton)
+        setupHistoryPopover()
     }
 
     private func setupConstraints() {
@@ -370,6 +450,18 @@ public class WebViewInspectorView: UIView {
             webViewSelectorButtonBottom
         ])
 
+        let consoleHeaderLeading = consoleHeaderStack.leadingAnchor.constraint(equalTo: consoleOutputHeaderContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
+        let consoleHeaderTrailing = consoleHeaderStack.trailingAnchor.constraint(equalTo: consoleOutputHeaderContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let consoleHeaderTop = consoleHeaderStack.topAnchor.constraint(equalTo: consoleOutputHeaderContainer.topAnchor, constant: 4)
+        let consoleHeaderBottom = consoleHeaderStack.bottomAnchor.constraint(equalTo: consoleOutputHeaderContainer.bottomAnchor, constant: -4)
+
+        NSLayoutConstraint.activate([
+            consoleHeaderLeading,
+            consoleHeaderTrailing,
+            consoleHeaderTop,
+            consoleHeaderBottom
+        ])
+
         let consoleTextTop = consoleTextView.topAnchor.constraint(equalTo: consoleContainer.topAnchor, constant: 4)
         let consoleTextLeading = consoleTextView.leadingAnchor.constraint(equalTo: consoleContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
         let consoleTextTrailing = consoleTextView.trailingAnchor.constraint(equalTo: consoleContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
@@ -380,8 +472,8 @@ public class WebViewInspectorView: UIView {
             consoleTextLeading,
             consoleTextTrailing,
             consoleTextBottom,
-            clearButton.widthAnchor.constraint(equalToConstant: 60),
-            clearButton.heightAnchor.constraint(equalToConstant: 30)
+            clearButton.widthAnchor.constraint(equalToConstant: 52),
+            clearButton.heightAnchor.constraint(equalToConstant: 26)
         ])
 
         registerVisibilityConstraints([
@@ -392,48 +484,40 @@ public class WebViewInspectorView: UIView {
         let inputContainerMinHeight = inputContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 80)
         let scriptTextTop = scriptTextView.topAnchor.constraint(equalTo: inputContainer.topAnchor, constant: 4)
         let scriptTextLeading = scriptTextView.leadingAnchor.constraint(equalTo: inputContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
-        let scriptTextTrailing = scriptTextView.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let scriptTextTrailing = scriptTextView.trailingAnchor.constraint(equalTo: executeButton.leadingAnchor, constant: -8)
+        let scriptTextBottom = scriptTextView.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4)
         let scriptTextHeight = scriptTextView.heightAnchor.constraint(equalToConstant: WebViewInspectorConstants.scriptInputDefaultHeight)
         scriptTextHeight.priority = .required
-        let executeButtonTop = executeButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4)
+        let executeButtonTop = executeButton.topAnchor.constraint(equalTo: scriptTextView.topAnchor)
         let executeButtonTrailing = executeButton.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
-        let executeButtonBottom = executeButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4)
-        let executeButtonHeight = executeButton.heightAnchor.constraint(equalToConstant: 30)
+        let executeButtonCenterY = executeButton.centerYAnchor.constraint(equalTo: scriptTextView.centerYAnchor)
+        executeButtonCenterY.priority = UILayoutPriority(750)
+        let executeButtonHeight = executeButton.heightAnchor.constraint(lessThanOrEqualToConstant: 30)
+        executeButtonHeight.priority = .required
         let executeButtonWidth = executeButton.widthAnchor.constraint(equalToConstant: 70)
-        let historyButtonTop = historyButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4)
-        let historyButtonTrailing = historyButton.trailingAnchor.constraint(equalTo: executeButton.leadingAnchor, constant: -8)
-        let historyButtonBottom = historyButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4)
-        let historyButtonHeight = historyButton.heightAnchor.constraint(equalToConstant: 30)
-        let historyButtonWidth = historyButton.widthAnchor.constraint(equalToConstant: 60)
 
         NSLayoutConstraint.activate([
             inputContainerMinHeight,
             scriptTextTop,
             scriptTextLeading,
             scriptTextTrailing,
+            scriptTextBottom,
             scriptTextHeight,
             executeButtonTop,
             executeButtonTrailing,
-            executeButtonBottom,
+            executeButtonCenterY,
             executeButtonHeight,
-            executeButtonWidth,
-            historyButtonTop,
-            historyButtonTrailing,
-            historyButtonBottom,
-            historyButtonHeight,
-            historyButtonWidth
+            executeButtonWidth
         ])
 
         registerVisibilityConstraints([
             inputContainerMinHeight,
             scriptTextTop,
+            scriptTextBottom,
             scriptTextHeight,
             executeButtonTop,
-            executeButtonBottom,
-            executeButtonHeight,
-            historyButtonTop,
-            historyButtonBottom,
-            historyButtonHeight
+            executeButtonCenterY,
+            executeButtonHeight
         ])
 
     }
@@ -537,13 +621,19 @@ public class WebViewInspectorView: UIView {
         contentStackView.isHidden = hidden
         contentStackView.isUserInteractionEnabled = !hidden
 
+        webViewSelectorHeaderContainer.isHidden = hidden
         webViewSelectorContainer.isHidden = hidden
         consoleContainer.isHidden = hidden
         inputContainer.isHidden = hidden
         webViewSelectorHeaderLabel.isHidden = hidden
+        consoleInputHeaderContainer.isHidden = hidden
         consoleInputHeaderLabel.isHidden = hidden
+        consoleOutputHeaderContainer.isHidden = hidden
         consoleOutputHeaderLabel.isHidden = hidden
         consoleHeaderStack.isHidden = hidden
+        if hidden {
+            hideHistoryPopover()
+        }
 
         for record in contentVisibilityConstraints {
             record.constraint.priority = hidden ? .fittingSizeLevel : record.visiblePriority
@@ -584,6 +674,23 @@ public class WebViewInspectorView: UIView {
         return view.isDescendant(of: minimalRestorePanView)
     }
 
+    private func makeSectionHeader(_ text: String) -> (container: UIView, label: UILabel) {
+        let container = UIView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        let label = createSectionLabel(text)
+        container.addSubview(label)
+
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
+            label.topAnchor.constraint(equalTo: container.topAnchor, constant: 4),
+            label.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -4)
+        ])
+
+        return (container, label)
+    }
+
     private func createSectionLabel(_ text: String) -> UILabel {
         let label = UILabel()
         label.text = text
@@ -594,6 +701,144 @@ public class WebViewInspectorView: UIView {
         label.setContentCompressionResistancePriority(.required, for: .vertical)
         label.setContentHuggingPriority(.required, for: .vertical)
         return label
+    }
+
+    private func showHistoryPopover() {
+        historyEntries = Array(historyController.getFormattedHistory().reversed())
+        layoutIfNeeded()
+
+        historyTableView.reloadData()
+
+        let rowHeight: CGFloat = 28
+        let maxVisibleRows = max(min(historyEntries.count, 6), historyEntries.isEmpty ? 1 : 0)
+
+        let scriptFrame = scriptTextView.convert(scriptTextView.bounds, to: self)
+        let availableHeight = max(
+            bounds.height - scriptFrame.maxY - WebViewInspectorConstants.defaultPadding * 2,
+            rowHeight + 8
+        )
+        
+        if historyEntries.isEmpty {
+            historyTableTopConstraint.isActive = false
+            historyTableBottomConstraint.isActive = false
+            historyTableView.isHidden = true
+            historyEmptyLabel.isHidden = false
+        } else {
+            historyTableTopConstraint.isActive = true
+            historyTableBottomConstraint.isActive = true
+            historyTableView.isHidden = false
+            historyEmptyLabel.isHidden = true
+        }
+
+        historyPopoverHeightConstraint.constant = min(CGFloat(maxVisibleRows) * rowHeight + 8, availableHeight)
+        historyPopoverContainer.isHidden = false
+        bringSubviewToFront(historyPopoverContainer)
+    }
+
+    private func hideHistoryPopover() {
+        historyPopoverContainer.isHidden = true
+        historyPopoverHeightConstraint.constant = 0
+        historyTableTopConstraint.isActive = false
+        historyTableBottomConstraint.isActive = false
+        historyTableView.isHidden = false
+        historyEmptyLabel.isHidden = true
+    }
+
+    // MARK: - UITextViewDelegate
+
+    public func textViewDidBeginEditing(_ textView: UITextView) {
+        if textView === scriptTextView {
+            showHistoryPopover()
+        }
+    }
+
+    public func textViewDidEndEditing(_ textView: UITextView) {
+        if textView === scriptTextView {
+            hideHistoryPopover()
+        }
+    }
+
+    // MARK: - UITableViewDataSource
+
+    public func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return historyEntries.count
+    }
+
+    public func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "HistoryCell", for: indexPath)
+        let entry = historyEntries[indexPath.row]
+        cell.backgroundColor = .clear
+        cell.selectionStyle = .default
+
+        let titleLabel: UILabel
+        let metaLabel: UILabel
+
+        if let existing = cell.contentView.viewWithTag(100) as? UILabel,
+           let existingMeta = cell.contentView.viewWithTag(101) as? UILabel,
+           let existingStack = cell.contentView.viewWithTag(102) as? UIStackView {
+            titleLabel = existing
+            metaLabel = existingMeta
+            existingStack.layoutMargins = UIEdgeInsets(top: 0, left: WebViewInspectorConstants.defaultPadding, bottom: 0, right: WebViewInspectorConstants.defaultPadding)
+        } else {
+            titleLabel = UILabel()
+            titleLabel.tag = 100
+            titleLabel.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.verySmallFontSize, weight: .regular)
+            titleLabel.textColor = WebViewInspectorColors.text
+            titleLabel.numberOfLines = 1
+            titleLabel.lineBreakMode = .byTruncatingTail
+
+            metaLabel = UILabel()
+            metaLabel.tag = 101
+            metaLabel.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.verySmallFontSize, weight: .regular)
+            metaLabel.textColor = WebViewInspectorColors.secondaryText
+            metaLabel.numberOfLines = 1
+            metaLabel.textAlignment = .right
+
+            let stack = UIStackView(arrangedSubviews: [titleLabel, metaLabel])
+            stack.tag = 102
+            stack.axis = .horizontal
+            stack.alignment = .center
+            stack.spacing = 8
+            stack.translatesAutoresizingMaskIntoConstraints = false
+            stack.isLayoutMarginsRelativeArrangement = true
+            stack.layoutMargins = UIEdgeInsets(top: 0, left: WebViewInspectorConstants.defaultPadding, bottom: 0, right: WebViewInspectorConstants.defaultPadding)
+
+            cell.contentView.addSubview(stack)
+
+            NSLayoutConstraint.activate([
+                stack.topAnchor.constraint(equalTo: cell.contentView.topAnchor),
+                stack.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor),
+                stack.leadingAnchor.constraint(equalTo: cell.contentView.leadingAnchor),
+                stack.trailingAnchor.constraint(equalTo: cell.contentView.trailingAnchor)
+            ])
+
+            metaLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+            metaLabel.setContentHuggingPriority(.required, for: .horizontal)
+            titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        }
+
+        titleLabel.text = entry.title
+        metaLabel.text = entry.metadata
+
+        cell.backgroundColor = .clear
+        cell.selectionStyle = .default
+        let selectedView = UIView()
+        selectedView.backgroundColor = WebViewInspectorColors.buttonBackground.withAlphaComponent(0.2)
+        cell.selectedBackgroundView = selectedView
+        return cell
+    }
+
+    // MARK: - UITableViewDelegate
+
+    public func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        return 28
+    }
+
+    public func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        let entry = historyEntries[indexPath.row]
+        scriptTextView.text = entry.script
+        tableView.deselectRow(at: indexPath, animated: true)
+        hideHistoryPopover()
     }
 
     @available(iOS 14.0, *)
@@ -664,56 +909,10 @@ public class WebViewInspectorView: UIView {
                 print("Script execution error: \(error.localizedDescription)")
             }
         }
+
+        hideHistoryPopover()
+        scriptTextView.resignFirstResponder()
     }
 
-    @objc private func historyButtonTapped() {
-        showScriptHistory()
-    }
-
-    private func showScriptHistory() {
-        let alertController = UIAlertController(title: "Script History", message: "Select a script to execute", preferredStyle: .actionSheet)
-
-        let history = historyController.getFormattedHistory()
-
-        for historyItem in history.prefix(10) { // Show only recent 10 items
-            let action = UIAlertAction(title: historyItem.display, style: .default) { _ in
-                self.scriptTextView.text = historyItem.script
-            }
-            alertController.addAction(action)
-        }
-
-        // Clear history action
-        if !history.isEmpty {
-            let clearAction = UIAlertAction(title: "Clear History", style: .destructive) { _ in
-                self.historyController.clearHistory()
-            }
-            alertController.addAction(clearAction)
-        }
-
-        let cancelAction = UIAlertAction(title: "Cancel", style: .cancel)
-        alertController.addAction(cancelAction)
-
-        // Present from the nearest view controller
-        if let viewController = findViewController() {
-            // Configure for iPad
-            if let popover = alertController.popoverPresentationController {
-                popover.sourceView = historyButton
-                popover.sourceRect = historyButton.bounds
-            }
-
-            viewController.present(alertController, animated: true)
-        }
-    }
-
-    private func findViewController() -> UIViewController? {
-        var responder: UIResponder? = self
-        while responder != nil {
-            if let viewController = responder as? UIViewController {
-                return viewController
-            }
-            responder = responder?.next
-        }
-        return nil
-    }
 }
 #endif

@@ -171,7 +171,8 @@ final class WebViewInspectorTests: XCTestCase {
         let formattedHistory = controller.getFormattedHistory()
 
         XCTAssertEqual(formattedHistory.count, 1)
-        XCTAssertTrue(formattedHistory.first?.display.contains("console.log('Test');") == true)
+        XCTAssertEqual(formattedHistory.first?.title, "console.log('Test');")
+        XCTAssertTrue(formattedHistory.first?.metadata.contains("1x") == true)
         XCTAssertEqual(formattedHistory.first?.script, "console.log('Test');")
 
         // Clean up
