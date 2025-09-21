@@ -28,21 +28,37 @@ public class WebViewInspectorView: UIView {
     private var headerLeadingLeadingConstraint: NSLayoutConstraint!
     private var headerLeadingCenterConstraint: NSLayoutConstraint!
     private var minimalRestoreButton: UIButton!
+    private var minimalRestorePanView: UIButton!
     private var minimalRestoreButtonWidthConstraint: NSLayoutConstraint!
     private var minimalRestoreButtonHeightConstraint: NSLayoutConstraint!
+    private var headerControlsCenterYConstraint: NSLayoutConstraint!
+    private var headerControlsTrailingConstraint: NSLayoutConstraint!
+    private var isHeaderControlsAttached = true
 
     private var webViewSelectorContainer: UIView!
     private var webViewSelectorButton: UIButton!
     private var webViewDropdownMenu: UIMenu?
+    private var webViewSelectorHeaderLabel: UILabel!
 
     private var consoleContainer: UIView!
     private var consoleTextView: UITextView!
     private var clearButton: UIButton!
+    private var consoleOutputHeaderLabel: UILabel!
+    private var consoleHeaderStack: UIStackView!
 
     private var inputContainer: UIView!
     private var scriptTextView: UITextView!
     private var executeButton: UIButton!
     private var historyButton: UIButton!
+    private var consoleInputHeaderLabel: UILabel!
+
+    private struct VisibilityConstraintRecord {
+        let constraint: NSLayoutConstraint
+        let visiblePriority: UILayoutPriority
+    }
+
+    private var contentStackView: UIStackView!
+    private var contentVisibilityConstraints: [VisibilityConstraintRecord] = []
 
     private var currentSizeMode: WebViewInspectorSizeMode = .medium
 
@@ -70,9 +86,10 @@ public class WebViewInspectorView: UIView {
         backgroundColor = WebViewInspectorColors.background
 
         setupHeader()
+        setupContentStack()
         setupWebViewSelector()
-        setupConsoleView()
         setupInputView()
+        setupConsoleView()
         setupConstraints()
         updateForSizeMode(.medium)
     }
@@ -101,6 +118,14 @@ public class WebViewInspectorView: UIView {
         minimalRestoreButton.adjustsImageWhenHighlighted = false
         minimalRestoreButton.contentVerticalAlignment = .center
         minimalRestoreButton.contentHorizontalAlignment = .center
+        minimalRestoreButton.isUserInteractionEnabled = false
+
+        minimalRestorePanView = UIButton(type: .custom)
+        minimalRestorePanView.translatesAutoresizingMaskIntoConstraints = false
+        minimalRestorePanView.backgroundColor = .clear
+        minimalRestorePanView.adjustsImageWhenHighlighted = false
+        minimalRestorePanView.isUserInteractionEnabled = true
+        minimalRestorePanView.addSubview(minimalRestoreButton)
 
         // Title
         titleLabel = UILabel()
@@ -109,7 +134,7 @@ public class WebViewInspectorView: UIView {
         titleLabel.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.defaultFontSize, weight: .semibold)
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        headerLeadingStack = UIStackView(arrangedSubviews: [minimalRestoreButton, titleLabel])
+        headerLeadingStack = UIStackView(arrangedSubviews: [minimalRestorePanView, titleLabel])
         headerLeadingStack.axis = .horizontal
         headerLeadingStack.alignment = .center
         headerLeadingStack.distribution = .fill
@@ -135,21 +160,43 @@ public class WebViewInspectorView: UIView {
         titleLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         headerLeadingStack.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
 
-        minimalRestoreButtonWidthConstraint = minimalRestoreButton.widthAnchor.constraint(equalToConstant: 32)
+        minimalRestoreButtonWidthConstraint = minimalRestoreButton.widthAnchor.constraint(equalToConstant: WebViewInspectorConstants.minimalToggleButtonWidth)
         minimalRestoreButtonHeightConstraint = minimalRestoreButton.heightAnchor.constraint(equalToConstant: 32)
         minimalRestoreButtonWidthConstraint.isActive = true
         minimalRestoreButtonHeightConstraint.isActive = true
+
+        NSLayoutConstraint.activate([
+            minimalRestoreButton.centerXAnchor.constraint(equalTo: minimalRestorePanView.centerXAnchor),
+            minimalRestoreButton.centerYAnchor.constraint(equalTo: minimalRestorePanView.centerYAnchor)
+        ])
 
         headerLeadingLeadingConstraint = headerLeadingStack.leadingAnchor.constraint(equalTo: headerView.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
         headerLeadingCenterConstraint = headerLeadingStack.centerXAnchor.constraint(equalTo: headerView.centerXAnchor)
         headerLeadingCenterConstraint.isActive = false
         headerLeadingLeadingConstraint.isActive = true
 
+        let headerLeadingCenterYConstraint = headerLeadingStack.centerYAnchor.constraint(equalTo: headerView.centerYAnchor)
+        headerControlsCenterYConstraint = headerButtonStack.centerYAnchor.constraint(equalTo: headerView.centerYAnchor)
+        headerControlsTrailingConstraint = headerButtonStack.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+
         NSLayoutConstraint.activate([
-            headerLeadingStack.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
-            headerButtonStack.centerYAnchor.constraint(equalTo: headerView.centerYAnchor),
-            headerButtonStack.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+            headerLeadingCenterYConstraint,
+            headerControlsCenterYConstraint,
+            headerControlsTrailingConstraint
         ])
+        minimalRestorePanView.widthAnchor.constraint(equalTo: minimalRestoreButton.widthAnchor).isActive = true
+        minimalRestorePanView.heightAnchor.constraint(equalTo: minimalRestoreButton.heightAnchor).isActive = true
+        minimalRestorePanView.addTarget(self, action: #selector(minimalRestoreButtonTapped), for: .touchUpInside)
+    }
+
+    private func setupContentStack() {
+        contentStackView = UIStackView()
+        contentStackView.axis = .vertical
+        contentStackView.spacing = 0
+        contentStackView.alignment = .fill
+        contentStackView.distribution = .fill
+        contentStackView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contentStackView)
     }
 
     private func createHeaderButton(title: String, action: Selector) -> UIButton {
@@ -176,14 +223,17 @@ public class WebViewInspectorView: UIView {
     }
 
     private func setupWebViewSelector() {
+        webViewSelectorHeaderLabel = createSectionLabel("Active WebView:")
+        contentStackView.addArrangedSubview(webViewSelectorHeaderLabel)
+
         webViewSelectorContainer = UIView()
-        webViewSelectorContainer.backgroundColor = WebViewInspectorColors.background
+        webViewSelectorContainer.backgroundColor = WebViewInspectorColors.panelBackground
         webViewSelectorContainer.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(webViewSelectorContainer)
+        contentStackView.addArrangedSubview(webViewSelectorContainer)
 
         webViewSelectorButton = UIButton(type: .system)
         webViewSelectorButton.setTitle("No WebViews", for: .normal)
-        webViewSelectorButton.setTitleColor(WebViewInspectorColors.text, for: .normal)
+        webViewSelectorButton.setTitleColor(WebViewInspectorColors.secondaryText, for: .normal)
         webViewSelectorButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize)
         webViewSelectorButton.backgroundColor = WebViewInspectorColors.inputBackground
         webViewSelectorButton.layer.cornerRadius = 4
@@ -201,39 +251,51 @@ public class WebViewInspectorView: UIView {
     }
 
     private func setupConsoleView() {
-        consoleContainer = UIView()
-        consoleContainer.backgroundColor = WebViewInspectorColors.background
-        consoleContainer.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(consoleContainer)
+        consoleOutputHeaderLabel = createSectionLabel("Console Output")
 
-        // Console text view
-        consoleTextView = UITextView()
-        consoleTextView.backgroundColor = UIColor.black
-        consoleTextView.textColor = WebViewInspectorColors.text
-        consoleTextView.font = UIFont.monospacedSystemFont(ofSize: WebViewInspectorConstants.verySmallFontSize, weight: .regular)
-        consoleTextView.isEditable = false
-        consoleTextView.isScrollEnabled = true
-        consoleTextView.layer.cornerRadius = 4
-        consoleTextView.translatesAutoresizingMaskIntoConstraints = false
-        consoleContainer.addSubview(consoleTextView)
-
-        // Clear button
         clearButton = UIButton(type: .system)
         clearButton.setTitle("Clear", for: .normal)
-        clearButton.setTitleColor(WebViewInspectorColors.text, for: .normal)
+        clearButton.setTitleColor(WebViewInspectorColors.buttonText, for: .normal)
         clearButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize)
         clearButton.backgroundColor = WebViewInspectorColors.buttonBackground
         clearButton.layer.cornerRadius = 4
         clearButton.addTarget(self, action: #selector(clearConsoleButtonTapped), for: .touchUpInside)
         clearButton.translatesAutoresizingMaskIntoConstraints = false
-        consoleContainer.addSubview(clearButton)
+
+        consoleHeaderStack = UIStackView(arrangedSubviews: [consoleOutputHeaderLabel, UIView(), clearButton])
+        consoleHeaderStack.axis = .horizontal
+        consoleHeaderStack.alignment = .center
+        consoleHeaderStack.spacing = 8
+        consoleHeaderStack.translatesAutoresizingMaskIntoConstraints = false
+        contentStackView.addArrangedSubview(consoleHeaderStack)
+
+        consoleContainer = UIView()
+        consoleContainer.backgroundColor = WebViewInspectorColors.panelBackground
+        consoleContainer.translatesAutoresizingMaskIntoConstraints = false
+        contentStackView.addArrangedSubview(consoleContainer)
+
+        // Console text view
+        consoleTextView = UITextView()
+        consoleTextView.backgroundColor = WebViewInspectorColors.inputBackground
+        consoleTextView.textColor = WebViewInspectorColors.text
+        consoleTextView.font = UIFont.monospacedSystemFont(ofSize: WebViewInspectorConstants.verySmallFontSize, weight: .regular)
+        consoleTextView.isEditable = false
+        consoleTextView.isScrollEnabled = true
+        consoleTextView.layer.cornerRadius = 4
+        consoleTextView.layer.borderWidth = 1
+        consoleTextView.layer.borderColor = WebViewInspectorColors.accentBorder.cgColor
+        consoleTextView.translatesAutoresizingMaskIntoConstraints = false
+        consoleContainer.addSubview(consoleTextView)
     }
 
     private func setupInputView() {
+        consoleInputHeaderLabel = createSectionLabel("Console:")
+        contentStackView.addArrangedSubview(consoleInputHeaderLabel)
+
         inputContainer = UIView()
-        inputContainer.backgroundColor = WebViewInspectorColors.background
+        inputContainer.backgroundColor = WebViewInspectorColors.panelBackground
         inputContainer.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(inputContainer)
+        contentStackView.addArrangedSubview(inputContainer)
 
         // Script input text view
         scriptTextView = UITextView()
@@ -242,7 +304,7 @@ public class WebViewInspectorView: UIView {
         scriptTextView.font = UIFont.monospacedSystemFont(ofSize: WebViewInspectorConstants.smallFontSize, weight: .regular)
         scriptTextView.layer.cornerRadius = 4
         scriptTextView.layer.borderWidth = 1
-        scriptTextView.layer.borderColor = WebViewInspectorColors.separator.cgColor
+        scriptTextView.layer.borderColor = WebViewInspectorColors.accentBorder.cgColor
         scriptTextView.text = "console.log('Hello from Inspector!');"
         scriptTextView.translatesAutoresizingMaskIntoConstraints = false
         inputContainer.addSubview(scriptTextView)
@@ -250,7 +312,7 @@ public class WebViewInspectorView: UIView {
         // Execute button
         executeButton = UIButton(type: .system)
         executeButton.setTitle("Execute", for: .normal)
-        executeButton.setTitleColor(WebViewInspectorColors.text, for: .normal)
+        executeButton.setTitleColor(WebViewInspectorColors.buttonText, for: .normal)
         executeButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize, weight: .semibold)
         executeButton.backgroundColor = WebViewInspectorColors.buttonBackground
         executeButton.layer.cornerRadius = 4
@@ -261,7 +323,7 @@ public class WebViewInspectorView: UIView {
         // History button
         historyButton = UIButton(type: .system)
         historyButton.setTitle("History", for: .normal)
-        historyButton.setTitleColor(WebViewInspectorColors.text, for: .normal)
+        historyButton.setTitleColor(WebViewInspectorColors.buttonText, for: .normal)
         historyButton.titleLabel?.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize)
         historyButton.backgroundColor = WebViewInspectorColors.buttonBackground
         historyButton.layer.cornerRadius = 4
@@ -281,62 +343,99 @@ public class WebViewInspectorView: UIView {
             headerHeightConstraint
         ])
 
-        // WebView selector constraints
         NSLayoutConstraint.activate([
-            webViewSelectorContainer.topAnchor.constraint(equalTo: headerView.bottomAnchor),
-            webViewSelectorContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            webViewSelectorContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
-            webViewSelectorContainer.heightAnchor.constraint(equalToConstant: 40),
-
-            webViewSelectorButton.topAnchor.constraint(equalTo: webViewSelectorContainer.topAnchor, constant: 4),
-            webViewSelectorButton.leadingAnchor.constraint(equalTo: webViewSelectorContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding),
-            webViewSelectorButton.trailingAnchor.constraint(equalTo: webViewSelectorContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
-            webViewSelectorButton.bottomAnchor.constraint(equalTo: webViewSelectorContainer.bottomAnchor, constant: -4)
+            contentStackView.topAnchor.constraint(equalTo: headerView.bottomAnchor),
+            contentStackView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            contentStackView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            contentStackView.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
-        // Console constraints
+        let webViewSelectorHeight = webViewSelectorContainer.heightAnchor.constraint(equalToConstant: 40)
+        let webViewSelectorButtonTop = webViewSelectorButton.topAnchor.constraint(equalTo: webViewSelectorContainer.topAnchor, constant: 4)
+        let webViewSelectorButtonLeading = webViewSelectorButton.leadingAnchor.constraint(equalTo: webViewSelectorContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
+        let webViewSelectorButtonTrailing = webViewSelectorButton.trailingAnchor.constraint(equalTo: webViewSelectorContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let webViewSelectorButtonBottom = webViewSelectorButton.bottomAnchor.constraint(equalTo: webViewSelectorContainer.bottomAnchor, constant: -4)
+
         NSLayoutConstraint.activate([
-            consoleContainer.topAnchor.constraint(equalTo: webViewSelectorContainer.bottomAnchor),
-            consoleContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            consoleContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
-
-            consoleTextView.topAnchor.constraint(equalTo: consoleContainer.topAnchor, constant: 4),
-            consoleTextView.leadingAnchor.constraint(equalTo: consoleContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding),
-            consoleTextView.trailingAnchor.constraint(equalTo: consoleContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
-            consoleTextView.bottomAnchor.constraint(equalTo: clearButton.topAnchor, constant: -4),
-
-            clearButton.leadingAnchor.constraint(equalTo: consoleContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding),
-            clearButton.bottomAnchor.constraint(equalTo: consoleContainer.bottomAnchor, constant: -4),
-            clearButton.heightAnchor.constraint(equalToConstant: 30),
-            clearButton.widthAnchor.constraint(equalToConstant: 60)
+            webViewSelectorHeight,
+            webViewSelectorButtonTop,
+            webViewSelectorButtonLeading,
+            webViewSelectorButtonTrailing,
+            webViewSelectorButtonBottom
         ])
 
-        // Input constraints
-        NSLayoutConstraint.activate([
-            inputContainer.topAnchor.constraint(equalTo: consoleContainer.bottomAnchor),
-            inputContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            inputContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
-            inputContainer.bottomAnchor.constraint(equalTo: bottomAnchor),
-            inputContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 80),
-
-            scriptTextView.topAnchor.constraint(equalTo: inputContainer.topAnchor, constant: 4),
-            scriptTextView.leadingAnchor.constraint(equalTo: inputContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding),
-            scriptTextView.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
-            scriptTextView.heightAnchor.constraint(greaterThanOrEqualToConstant: WebViewInspectorConstants.scriptInputMinHeight),
-            scriptTextView.heightAnchor.constraint(lessThanOrEqualToConstant: WebViewInspectorConstants.scriptInputMaxHeight),
-
-            executeButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4),
-            executeButton.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding),
-            executeButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4),
-            executeButton.heightAnchor.constraint(equalToConstant: 30),
-            executeButton.widthAnchor.constraint(equalToConstant: 70),
-
-            historyButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4),
-            historyButton.trailingAnchor.constraint(equalTo: executeButton.leadingAnchor, constant: -8),
-            historyButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4),
-            historyButton.heightAnchor.constraint(equalToConstant: 30),
-            historyButton.widthAnchor.constraint(equalToConstant: 60)
+        registerVisibilityConstraints([
+            webViewSelectorHeight,
+            webViewSelectorButtonTop,
+            webViewSelectorButtonBottom
         ])
+
+        let consoleTextTop = consoleTextView.topAnchor.constraint(equalTo: consoleContainer.topAnchor, constant: 4)
+        let consoleTextLeading = consoleTextView.leadingAnchor.constraint(equalTo: consoleContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
+        let consoleTextTrailing = consoleTextView.trailingAnchor.constraint(equalTo: consoleContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let consoleTextBottom = consoleTextView.bottomAnchor.constraint(equalTo: consoleContainer.bottomAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+
+        NSLayoutConstraint.activate([
+            consoleTextTop,
+            consoleTextLeading,
+            consoleTextTrailing,
+            consoleTextBottom,
+            clearButton.widthAnchor.constraint(equalToConstant: 60),
+            clearButton.heightAnchor.constraint(equalToConstant: 30)
+        ])
+
+        registerVisibilityConstraints([
+            consoleTextTop,
+            consoleTextBottom
+        ])
+
+        let inputContainerMinHeight = inputContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 80)
+        let scriptTextTop = scriptTextView.topAnchor.constraint(equalTo: inputContainer.topAnchor, constant: 4)
+        let scriptTextLeading = scriptTextView.leadingAnchor.constraint(equalTo: inputContainer.leadingAnchor, constant: WebViewInspectorConstants.defaultPadding)
+        let scriptTextTrailing = scriptTextView.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let scriptTextHeight = scriptTextView.heightAnchor.constraint(equalToConstant: WebViewInspectorConstants.scriptInputDefaultHeight)
+        scriptTextHeight.priority = .required
+        let executeButtonTop = executeButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4)
+        let executeButtonTrailing = executeButton.trailingAnchor.constraint(equalTo: inputContainer.trailingAnchor, constant: -WebViewInspectorConstants.defaultPadding)
+        let executeButtonBottom = executeButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4)
+        let executeButtonHeight = executeButton.heightAnchor.constraint(equalToConstant: 30)
+        let executeButtonWidth = executeButton.widthAnchor.constraint(equalToConstant: 70)
+        let historyButtonTop = historyButton.topAnchor.constraint(equalTo: scriptTextView.bottomAnchor, constant: 4)
+        let historyButtonTrailing = historyButton.trailingAnchor.constraint(equalTo: executeButton.leadingAnchor, constant: -8)
+        let historyButtonBottom = historyButton.bottomAnchor.constraint(equalTo: inputContainer.bottomAnchor, constant: -4)
+        let historyButtonHeight = historyButton.heightAnchor.constraint(equalToConstant: 30)
+        let historyButtonWidth = historyButton.widthAnchor.constraint(equalToConstant: 60)
+
+        NSLayoutConstraint.activate([
+            inputContainerMinHeight,
+            scriptTextTop,
+            scriptTextLeading,
+            scriptTextTrailing,
+            scriptTextHeight,
+            executeButtonTop,
+            executeButtonTrailing,
+            executeButtonBottom,
+            executeButtonHeight,
+            executeButtonWidth,
+            historyButtonTop,
+            historyButtonTrailing,
+            historyButtonBottom,
+            historyButtonHeight,
+            historyButtonWidth
+        ])
+
+        registerVisibilityConstraints([
+            inputContainerMinHeight,
+            scriptTextTop,
+            scriptTextHeight,
+            executeButtonTop,
+            executeButtonBottom,
+            executeButtonHeight,
+            historyButtonTop,
+            historyButtonBottom,
+            historyButtonHeight
+        ])
+
     }
 
     // MARK: - Public Methods
@@ -344,17 +443,12 @@ public class WebViewInspectorView: UIView {
     public func updateConsoleLogs() {
         guard let inspector = inspector else { return }
 
-        let logs = inspector.getConsoleLogs()
+        let logs = inspector.getConsoleLogs().reversed()
         let logText = logs.map { $0.displayString }.joined(separator: "\n")
 
         DispatchQueue.main.async {
             self.consoleTextView.text = logText
-
-            // Scroll to bottom
-            if !logText.isEmpty {
-                let bottom = NSMakeRange(self.consoleTextView.text.count - 1, 1)
-                self.consoleTextView.scrollRangeToVisible(bottom)
-            }
+            self.consoleTextView.setContentOffset(.zero, animated: false)
         }
     }
 
@@ -400,30 +494,107 @@ public class WebViewInspectorView: UIView {
         switch sizeMode {
         case .minimal:
             // Only hide content components - don't modify anything in the header
-            webViewSelectorContainer.isHidden = true
-            consoleContainer.isHidden = true
-            inputContainer.isHidden = true
+            setContentHidden(true)
+            setHeaderControlsHidden(true)
 
         case .medium:
             // Show all content components - header stays as is
-            webViewSelectorContainer.isHidden = false
-            consoleContainer.isHidden = false
-            inputContainer.isHidden = false
+            setContentHidden(false)
+            setHeaderControlsHidden(false)
 
         case .maximized:
             // Show all content components - header stays as is
-            webViewSelectorContainer.isHidden = false
-            consoleContainer.isHidden = false
-            inputContainer.isHidden = false
+            setContentHidden(false)
+            setHeaderControlsHidden(false)
         }
 
         // Header remains unchanged regardless of size mode
 
         setNeedsLayout()
-        layoutIfNeeded()
+
+        // Avoid forcing a layout pass before auto layout has sized the view
+        let hasValidBounds = bounds.width > 0 && bounds.height > 0
+        let isInViewHierarchy = window != nil || superview != nil
+
+        if isInViewHierarchy && hasValidBounds {
+            layoutIfNeeded()
+        }
     }
 
     // MARK: - Private Methods
+
+    private func registerVisibilityConstraints(_ constraints: [NSLayoutConstraint]) {
+        for constraint in constraints {
+            contentVisibilityConstraints.append(
+                VisibilityConstraintRecord(constraint: constraint, visiblePriority: constraint.priority)
+            )
+        }
+    }
+
+    private func setContentHidden(_ hidden: Bool) {
+        guard contentStackView.isHidden != hidden else { return }
+
+        contentStackView.isHidden = hidden
+        contentStackView.isUserInteractionEnabled = !hidden
+
+        webViewSelectorContainer.isHidden = hidden
+        consoleContainer.isHidden = hidden
+        inputContainer.isHidden = hidden
+        webViewSelectorHeaderLabel.isHidden = hidden
+        consoleInputHeaderLabel.isHidden = hidden
+        consoleOutputHeaderLabel.isHidden = hidden
+        consoleHeaderStack.isHidden = hidden
+
+        for record in contentVisibilityConstraints {
+            record.constraint.priority = hidden ? .fittingSizeLevel : record.visiblePriority
+        }
+    }
+
+    private func setHeaderControlsHidden(_ hidden: Bool) {
+        titleLabel.isHidden = hidden
+
+        if hidden {
+            guard isHeaderControlsAttached else { return }
+
+            headerButtonStack.isHidden = true
+            headerButtonStack.isUserInteractionEnabled = false
+            headerControlsCenterYConstraint.isActive = false
+            headerControlsTrailingConstraint.isActive = false
+            headerButtonStack.removeFromSuperview()
+            isHeaderControlsAttached = false
+        } else {
+            if !isHeaderControlsAttached {
+                headerView.addSubview(headerButtonStack)
+                NSLayoutConstraint.activate([
+                    headerControlsCenterYConstraint,
+                    headerControlsTrailingConstraint
+                ])
+                isHeaderControlsAttached = true
+            }
+
+            headerButtonStack.isHidden = false
+            headerButtonStack.isUserInteractionEnabled = true
+        }
+    }
+
+    func isDragHandleView(_ view: UIView) -> Bool {
+        if view === minimalRestorePanView || view === minimalRestoreButton {
+            return true
+        }
+        return view.isDescendant(of: minimalRestorePanView)
+    }
+
+    private func createSectionLabel(_ text: String) -> UILabel {
+        let label = UILabel()
+        label.text = text
+        label.textColor = WebViewInspectorColors.secondaryText
+        label.font = UIFont.systemFont(ofSize: WebViewInspectorConstants.smallFontSize, weight: .semibold)
+        label.translatesAutoresizingMaskIntoConstraints = false
+        label.textAlignment = .left
+        label.setContentCompressionResistancePriority(.required, for: .vertical)
+        label.setContentHuggingPriority(.required, for: .vertical)
+        return label
+    }
 
     @available(iOS 14.0, *)
     private func updateWebViewDropdown(_ webViews: [WebViewInspectorInstance]) {

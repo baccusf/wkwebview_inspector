@@ -89,6 +89,11 @@ public class WebViewInspectorOverlayWindow: UIWindow {
         viewController?.updateConsoleLogs()
     }
 
+    /// Refresh WebView selector state
+    public func updateWebViewSelector() {
+        viewController?.updateWebViewSelector()
+    }
+
     // MARK: - Touch Handling
 
     public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {

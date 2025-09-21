@@ -89,9 +89,11 @@ public enum WebViewInspectorSizeMode: CaseIterable {
     public func getSize(maximizedSize: CGSize, screenWidth: CGFloat) -> CGSize {
         switch self {
         case .minimal:
-            // Keep header width but only show header height
-            return CGSize(width: WebViewInspectorConstants.defaultWidgetWidth,
-                         height: WebViewInspectorConstants.headerHeight)
+            // Compact header showing only the primary toggle button
+            return CGSize(
+                width: WebViewInspectorConstants.minimalWidgetWidth,
+                height: WebViewInspectorConstants.headerHeight
+            )
         case .medium:
             return CGSize(width: WebViewInspectorConstants.defaultWidgetWidth,
                          height: WebViewInspectorConstants.defaultWidgetHeight)
