@@ -140,10 +140,11 @@ public class WebViewInspectorScriptHistoryController {
     public init() {}
 
     /// Get formatted history for display
-    public func getFormattedHistory() -> [(display: String, script: String)] {
+    public func getFormattedHistory() -> [(title: String, metadata: String, script: String)] {
         return manager.getHistory().map { history in
-            let display = "\(history.truncatedScript()) (\(history.usageCount)x, \(history.timeAgoString))"
-            return (display: display, script: history.script)
+            let title = history.truncatedScript()
+            let metadata = "(\(history.usageCount)x, \(history.timeAgoString))"
+            return (title: title, metadata: metadata, script: history.script)
         }
     }
 

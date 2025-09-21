@@ -267,32 +267,10 @@ extension SingleWebViewDemoViewController: WKNavigationDelegate {
             WebViewInspector.updateWebViewUrl(webViewId, url: url)
         }
 
-        // Inject some demo console logs
-        injectDemoConsoleLogs()
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         print("❌ Navigation failed: \(error.localizedDescription)")
     }
 
-    private func injectDemoConsoleLogs() {
-        // Add some demo console logs for demonstration
-        let demoScripts = [
-            "console.log('Welcome to WebView Inspector Demo!');",
-            "console.log('Page loaded successfully');",
-            "console.warn('This is a demo warning message');",
-            "console.error('This is a demo error message');",
-            "console.info('Inspector is monitoring this WebView');"
-        ]
-
-        for (index, script) in demoScripts.enumerated() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(index) * 0.5) { [weak self] in
-                self?.webView.evaluateJavaScript(script) { result, error in
-                    if let error = error {
-                        print("Script execution error: \(error)")
-                    }
-                }
-            }
-        }
-    }
 }
