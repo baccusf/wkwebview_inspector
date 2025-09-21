@@ -23,8 +23,13 @@ public struct WebViewInspectorConstants {
     /// Default widget height (400px from Flutter)
     public static let defaultWidgetHeight: CGFloat = 400
 
-    /// Minimal widget width (44px) - compact icon-only header
-    public static let minimalWidgetWidth: CGFloat = 44
+    /// Minimal primary toggle button width (32px)
+    public static let minimalToggleButtonWidth: CGFloat = 32
+
+    /// Minimal widget width computed from toggle button and padding
+    public static var minimalWidgetWidth: CGFloat {
+        return (defaultPadding * 2) + minimalToggleButtonWidth
+    }
 
     /// Minimal widget height (50px) - matches standard header height
     public static let minimalWidgetHeight: CGFloat = 50
@@ -35,11 +40,8 @@ public struct WebViewInspectorConstants {
     /// Default padding (8px)
     public static let defaultPadding: CGFloat = 8
 
-    /// Script input min height (32px)
-    public static let scriptInputMinHeight: CGFloat = 32
-
-    /// Script input max height (200px)
-    public static let scriptInputMaxHeight: CGFloat = 200
+    /// Script input preferred height (approx. 5 lines at small font)
+    public static let scriptInputDefaultHeight: CGFloat = 100
 
     // MARK: - Animation Duration
 
@@ -70,40 +72,52 @@ public struct WebViewInspectorConstants {
 /// UI Colors matching Flutter implementation
 public struct WebViewInspectorColors {
 
-    /// Background color (black with 90% opacity)
-    public static let background = UIColor.black.withAlphaComponent(0.9)
+    /// Background color (Flutter inspector style)
+    public static let background = UIColor(red: 26/255, green: 27/255, blue: 29/255, alpha: 0.95)
 
     /// Header background color
-    public static let headerBackground = UIColor.systemGray
+    public static let headerBackground = UIColor(red: 34/255, green: 36/255, blue: 39/255, alpha: 1)
+
+    /// Panel background color used by console/input containers
+    public static let panelBackground = UIColor(red: 40/255, green: 43/255, blue: 48/255, alpha: 1)
+
+    /// Accent border color matching Flutter blue
+    public static let accentBorder = UIColor(red: 61/255, green: 132/255, blue: 242/255, alpha: 0.35)
 
     /// Console log color (green)
-    public static let consoleLog = UIColor.systemGreen
+    public static let consoleLog = UIColor(red: 132/255, green: 199/255, blue: 99/255, alpha: 1)
 
     /// Console warning color (orange)
-    public static let consoleWarning = UIColor.systemOrange
+    public static let consoleWarning = UIColor(red: 246/255, green: 195/255, blue: 67/255, alpha: 1)
 
     /// Console error color (red)
-    public static let consoleError = UIColor.systemRed
+    public static let consoleError = UIColor(red: 239/255, green: 83/255, blue: 80/255, alpha: 1)
 
     /// Text color (white)
-    public static let text = UIColor.white
+    public static let text = UIColor(white: 0.95, alpha: 1)
 
-    /// Button background color
-    public static let buttonBackground = UIColor.systemBlue
+    /// Secondary text color
+    public static let secondaryText = UIColor(white: 0.75, alpha: 1)
+
+    /// Button background color (Flutter blue)
+    public static let buttonBackground = UIColor(red: 66/255, green: 133/255, blue: 244/255, alpha: 1)
+
+    /// Button text color
+    public static let buttonText = UIColor.white
 
     /// Input background color
-    public static let inputBackground = UIColor.systemGray6
+    public static let inputBackground = UIColor(red: 32/255, green: 34/255, blue: 38/255, alpha: 1)
 
     /// Input text color
-    public static let inputText = UIColor.label
+    public static let inputText = UIColor(white: 0.92, alpha: 1)
 
     /// Separator color
-    public static let separator = UIColor.separator
+    public static let separator = UIColor(red: 66/255, green: 70/255, blue: 80/255, alpha: 1)
 
     /// Active indicator color (green)
-    public static let activeIndicator = UIColor.systemGreen
+    public static let activeIndicator = UIColor(red: 132/255, green: 199/255, blue: 99/255, alpha: 1)
 
     /// Inactive indicator color (gray)
-    public static let inactiveIndicator = UIColor.systemGray
+    public static let inactiveIndicator = UIColor(red: 84/255, green: 87/255, blue: 94/255, alpha: 1)
 }
 #endif

@@ -64,6 +64,8 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
         // Inject console monitoring script
         injectConsoleMonitoringScript(webView)
 
+        notifyWebViewListChanged()
+
         if config.debugMode {
             print("📱 WebView registered: \(id) - \(url ?? "no URL")")
         }
@@ -80,6 +82,8 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
             }
         }
 
+        notifyWebViewListChanged()
+
         if config.debugMode {
             print("📱 WebView unregistered: \(id)")
         }
@@ -87,6 +91,8 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
 
     public func updateWebViewUrl(_ id: String, url: String?) {
         registeredWebViews[id]?.url = url
+
+        notifyWebViewListChanged()
 
         if config.debugMode {
             print("📱 WebView URL updated: \(id) - \(url ?? "no URL")")
@@ -102,6 +108,7 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
 
         activeWebViewId = id
         delegate?.inspectorDidChangeActiveWebView(id)
+        notifyWebViewListChanged()
 
         if config.debugMode {
             print("🎯 Active WebView changed to: \(id)")
@@ -179,6 +186,16 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
             print("📝 Console log added: [\(message.level.displayText)] \(message.message)")
         }
     }
+
+#if canImport(UIKit)
+    private func notifyWebViewListChanged() {
+        DispatchQueue.main.async {
+            self.overlayWindow?.updateWebViewSelector()
+        }
+    }
+#else
+    private func notifyWebViewListChanged() {}
+#endif
 
     public func clearConsoleLogs() {
         consoleLogs.removeAll()

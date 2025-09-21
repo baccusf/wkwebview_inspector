@@ -22,6 +22,7 @@ public class WebViewInspectorViewController: UIViewController {
     )
     private var currentSizeMode: WebViewInspectorSizeMode = .medium
     private var lastNonMinimalSizeMode: WebViewInspectorSizeMode = .medium
+    private var lastNonMaximizedOrigin: CGPoint?
 
     // Dragging properties
     private var panGestureRecognizer: UIPanGestureRecognizer!
@@ -122,6 +123,10 @@ public class WebViewInspectorViewController: UIViewController {
     /// Update console logs display
     public func updateConsoleLogs() {
         inspectorView?.updateConsoleLogs()
+    }
+
+    public func updateWebViewSelector() {
+        inspectorView?.updateWebViewSelector()
     }
 
     // MARK: - Gesture Handling
@@ -250,48 +255,75 @@ public class WebViewInspectorViewController: UIViewController {
         let newSize = sizeMode.getSize(maximizedSize: maximizedSize, screenWidth: screenBounds.width)
         currentSize = newSize
 
-        var desiredCenter = CGPoint(
-            x: previousFrame.minX + newSize.width / 2,
-            y: previousFrame.minY + newSize.height / 2
-        )
+        let previousOrigin = previousFrame.origin
 
-        if sizeMode == .maximized {
-            desiredCenter = CGPoint(x: safeAreaFrame.midX, y: safeAreaFrame.midY)
+        if previousMode != .maximized {
+            lastNonMaximizedOrigin = previousOrigin
         }
 
         // Update size constraints
         widthConstraint.constant = newSize.width
         heightConstraint.constant = newSize.height
 
-        // Animate size change using constraints
-        UIView.animate(withDuration: WebViewInspectorConstants.animationDuration) {
-            // For minimal mode, don't apply position constraints - preserve exact position
-            if sizeMode == .minimal {
-                let newFrame = CGRect(
-                    origin: CGPoint(
-                        x: desiredCenter.x - newSize.width / 2,
-                        y: desiredCenter.y - newSize.height / 2
-                    ),
-                    size: newSize
-                )
-                self.view.frame = newFrame
-            } else {
-                let constrainedCenter = self.constrainToScreenBounds(desiredCenter)
-                let constrainedFrame = CGRect(
-                    origin: CGPoint(
-                        x: constrainedCenter.x - newSize.width / 2,
-                        y: constrainedCenter.y - newSize.height / 2
-                    ),
-                    size: newSize
-                )
-                self.view.frame = constrainedFrame
-            }
+        let shouldDeferContentUpdate = sizeMode != .minimal
 
-            self.view.layoutIfNeeded()
+        if !shouldDeferContentUpdate {
+            inspectorView.updateForSizeMode(sizeMode)
         }
 
-        // Update inspector view for size mode
-        inspectorView.updateForSizeMode(sizeMode)
+        // Animate size change using constraints
+        let targetOrigin: CGPoint = {
+            if sizeMode == .maximized {
+                return safeAreaFrame.origin
+            }
+
+            if previousMode == .maximized {
+                return previousFrame.origin
+            }
+
+            if let stored = lastNonMaximizedOrigin {
+                return stored
+            }
+
+            return previousOrigin
+        }()
+
+        let clampedOrigin: CGPoint = {
+            var origin = targetOrigin
+            let minX = safeAreaFrame.minX
+            let maxX = safeAreaFrame.maxX - newSize.width
+            let minY = safeAreaFrame.minY
+            let maxY = safeAreaFrame.maxY - newSize.height
+
+            if maxX >= minX {
+                origin.x = max(minX, min(origin.x, maxX))
+            } else {
+                origin.x = safeAreaFrame.minX
+            }
+
+            if maxY >= minY {
+                origin.y = max(minY, min(origin.y, maxY))
+            } else {
+                origin.y = safeAreaFrame.minY
+            }
+
+            return origin
+        }()
+
+        if sizeMode != .maximized {
+            lastNonMaximizedOrigin = clampedOrigin
+        }
+
+        UIView.animate(withDuration: WebViewInspectorConstants.animationDuration, animations: {
+            let newFrame = CGRect(origin: clampedOrigin, size: newSize)
+            self.view.frame = newFrame
+
+            self.view.layoutIfNeeded()
+        }, completion: { _ in
+            if shouldDeferContentUpdate {
+                self.inspectorView.updateForSizeMode(sizeMode)
+            }
+        })
     }
 }
 
@@ -339,18 +371,17 @@ extension WebViewInspectorViewController: UIGestureRecognizerDelegate {
 
         // Allow button touches to work by preventing pan gesture on buttons
         if let touchedView = touch.view {
-            // Check if the touched view is a button or any of its subviews
-            if touchedView is UIButton {
-                return false
-            }
-
-            // Check if touch is within a button's frame
             var currentView: UIView? = touchedView
-            while currentView != nil {
-                if currentView is UIButton {
+            while let view = currentView {
+                if inspectorView.isDragHandleView(view) {
+                    return true
+                }
+
+                if view is UIButton {
                     return false
                 }
-                currentView = currentView?.superview
+
+                currentView = view.superview
             }
         }
 
