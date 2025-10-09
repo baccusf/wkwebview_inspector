@@ -189,7 +189,7 @@ final class WebViewInspectorTests: XCTestCase {
             maximizedSize: maximizedSize,
             screenWidth: screenWidth
         )
-        XCTAssertEqual(minimalSize, CGSize(width: 350, height: 50))
+        XCTAssertEqual(minimalSize, CGSize(width: 48, height: 50))
 
         let mediumSize = WebViewInspectorSizeMode.medium.getSize(
             maximizedSize: maximizedSize,

@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
   spec.name         = "WebViewInspector"
-  spec.version      = "1.0.0"
+  spec.version      = "0.0.9"
   spec.summary      = "A powerful WebView debugging tool for iOS applications"
   spec.description  = <<-DESC
                      WebView Inspector provides real-time console monitoring,
