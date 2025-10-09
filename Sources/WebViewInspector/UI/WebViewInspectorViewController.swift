@@ -63,9 +63,10 @@ public class WebViewInspectorViewController: UIViewController {
         guard let inspector = inspector else { return }
 
         // Create inspector view
-        inspectorView = WebViewInspectorView(inspector: inspector)
+        let inspectorView = WebViewInspectorView(inspector: inspector)
         inspectorView.delegate = self
         inspectorView.translatesAutoresizingMaskIntoConstraints = false
+        self.inspectorView = inspectorView
 
         view.addSubview(inspectorView)
 
