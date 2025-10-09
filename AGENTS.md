@@ -17,6 +17,10 @@
 - Indent with four spaces; avoid tabs. Keep line length ≤ 120 characters.
 - Prefer `final` where applicable, mark delegate protocols as `AnyObject`, and extend types in dedicated `extension` blocks.
 - Run `swift format --in-place Sources Tests` (if installed) before committing.
+- Prefer UI layout adjustments that modify constraint priorities or visibility instead of adding/removing views where possible—this keeps size-mode transitions stable.
+- Keep section headers and buttons visually aligned by wrapping labels in padded containers; match console button sizing with a consistent 52×26 footprint.
+- When introducing popovers or dropdowns (e.g., script history), ensure their constraints do not conflict at zero height and clamp them to available space so they do not overflow the inspector.
+- When customizing list cells, prefer reusable subviews (tagged labels/stack views) rather than re-creating UI from scratch, and separate primary text from metadata so truncation affects only the script string.
 
 ## Testing Guidelines
 - Add XCTests alongside new features; name files `<Feature>Tests.swift` and methods `test_<behavior>()`.
