@@ -13,8 +13,8 @@ class MultipleWebViewsDemoViewController: UIViewController {
 
     // MARK: - Properties
 
-    private var segmentedControl: UISegmentedControl!
-    private var containerView: UIView!
+    private var segmentedControl: UISegmentedControl?
+    private var containerView: UIView?
     private var webViews: [WKWebView] = []
     private var currentWebViewIndex: Int = 0
 
@@ -68,7 +68,10 @@ class MultipleWebViewsDemoViewController: UIViewController {
         setupToolbar()
 
         // Setup constraints
-        let toolbar = view.subviews.first { $0 is UIToolbar } as! UIToolbar
+        guard let toolbar = view.subviews.first(where: { $0 is UIToolbar }) as? UIToolbar else { return }
+
+        guard let segmentedControl = segmentedControl,
+              let containerView = containerView else { return }
 
         NSLayoutConstraint.activate([
             segmentedControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
@@ -146,6 +149,8 @@ class MultipleWebViewsDemoViewController: UIViewController {
     }
 
     private func setupWebViews() {
+        guard let containerView = containerView else { return }
+
         for (index, config) in webViewConfigs.enumerated() {
             let configuration = WKWebViewConfiguration()
             configuration.preferences.javaScriptEnabled = true
@@ -199,6 +204,7 @@ class MultipleWebViewsDemoViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func tabChanged() {
+        guard let segmentedControl = segmentedControl else { return }
         let newIndex = segmentedControl.selectedSegmentIndex
         switchToTab(newIndex)
     }
