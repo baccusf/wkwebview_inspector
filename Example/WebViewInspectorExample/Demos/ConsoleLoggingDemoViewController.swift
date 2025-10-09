@@ -13,8 +13,8 @@ class ConsoleLoggingDemoViewController: UIViewController {
 
     // MARK: - Properties
 
-    private var webView: WKWebView!
-    private var controlsStackView: UIStackView!
+    private var webView: WKWebView?
+    private var controlsStackView: UIStackView?
     private let webViewId = "console-demo-webview"
 
     private let logTypes = [
@@ -64,20 +64,23 @@ class ConsoleLoggingDemoViewController: UIViewController {
         let scrollView = UIScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
-        controlsStackView = UIStackView()
-        controlsStackView.axis = .vertical
-        controlsStackView.spacing = 12
-        controlsStackView.translatesAutoresizingMaskIntoConstraints = false
+        let stackView = UIStackView()
+        stackView.axis = .vertical
+        stackView.spacing = 12
+        stackView.translatesAutoresizingMaskIntoConstraints = false
+        controlsStackView = stackView
 
-        scrollView.addSubview(controlsStackView)
+        scrollView.addSubview(stackView)
         view.addSubview(scrollView)
+
+        guard let stackView = controlsStackView else { return }
 
         // Add section header
         let headerLabel = UILabel()
         headerLabel.text = "Console Logging Controls"
         headerLabel.font = UIFont.systemFont(ofSize: 18, weight: .semibold)
         headerLabel.textAlignment = .center
-        controlsStackView.addArrangedSubview(headerLabel)
+        stackView.addArrangedSubview(headerLabel)
 
         // Add description
         let descriptionLabel = UILabel()
@@ -86,12 +89,12 @@ class ConsoleLoggingDemoViewController: UIViewController {
         descriptionLabel.textColor = UIColor.secondaryLabel
         descriptionLabel.numberOfLines = 0
         descriptionLabel.textAlignment = .center
-        controlsStackView.addArrangedSubview(descriptionLabel)
+        stackView.addArrangedSubview(descriptionLabel)
 
         // Add buttons for each log type
         for logType in logTypes {
             let button = createLogButton(title: logType.title, script: logType.script)
-            controlsStackView.addArrangedSubview(button)
+            stackView.addArrangedSubview(button)
         }
 
         // Add utility buttons
@@ -108,7 +111,9 @@ class ConsoleLoggingDemoViewController: UIViewController {
         utilityStackView.addArrangedSubview(bulkLogButton)
         utilityStackView.addArrangedSubview(stressTestButton)
 
-        controlsStackView.addArrangedSubview(utilityStackView)
+        stackView.addArrangedSubview(utilityStackView)
+
+        guard let stackView = controlsStackView else { return }
 
         // Setup constraints
         NSLayoutConstraint.activate([
@@ -117,11 +122,11 @@ class ConsoleLoggingDemoViewController: UIViewController {
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.heightAnchor.constraint(equalToConstant: 300),
 
-            controlsStackView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 16),
-            controlsStackView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor, constant: 16),
-            controlsStackView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: -16),
-            controlsStackView.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -16),
-            controlsStackView.widthAnchor.constraint(equalTo: scrollView.widthAnchor, constant: -32)
+            stackView.topAnchor.constraint(equalTo: scrollView.topAnchor, constant: 16),
+            stackView.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor, constant: 16),
+            stackView.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: -16),
+            stackView.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: -16),
+            stackView.widthAnchor.constraint(equalTo: scrollView.widthAnchor, constant: -32)
         ])
     }
 
@@ -157,23 +162,26 @@ class ConsoleLoggingDemoViewController: UIViewController {
         let configuration = WKWebViewConfiguration()
         configuration.preferences.javaScriptEnabled = true
 
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
+        let wkWebView = WKWebView(frame: .zero, configuration: configuration)
+        wkWebView.navigationDelegate = self
+        wkWebView.translatesAutoresizingMaskIntoConstraints = false
+        webView = wkWebView
 
-        view.addSubview(webView)
+        view.addSubview(wkWebView)
 
-        let controlsBottom = view.subviews.first { $0 is UIScrollView }!
+        guard let controlsBottom = view.subviews.first(where: { $0 is UIScrollView }) else { return }
 
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: controlsBottom.bottomAnchor, constant: 8),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
+            wkWebView.topAnchor.constraint(equalTo: controlsBottom.bottomAnchor, constant: 8),
+            wkWebView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wkWebView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            wkWebView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor)
         ])
     }
 
     private func setupInspector() {
+        guard let webView = webView else { return }
+
         WebViewInspector.initializeDevelopment(
             maxConsoleLogCount: 1000,
             enableScriptHistory: true,
@@ -185,6 +193,8 @@ class ConsoleLoggingDemoViewController: UIViewController {
     }
 
     private func loadTestPage() {
+        guard let webView = webView else { return }
+
         let htmlContent = """
         <!DOCTYPE html>
         <html>
@@ -294,6 +304,8 @@ class ConsoleLoggingDemoViewController: UIViewController {
     }
 
     private func executeScript(_ script: String, description: String) {
+        guard let webView = webView else { return }
+
         webView.evaluateJavaScript(script) { result, error in
             if let error = error {
                 print("❌ Script error: \(error.localizedDescription)")
