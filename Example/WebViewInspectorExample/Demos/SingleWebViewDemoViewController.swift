@@ -113,20 +113,21 @@ class SingleWebViewDemoViewController: UIViewController {
         // Allow arbitrary loads for demo purposes
         configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
 
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
+        let wkWebView = WKWebView(frame: .zero, configuration: configuration)
+        wkWebView.navigationDelegate = self
+        wkWebView.translatesAutoresizingMaskIntoConstraints = false
+        webView = wkWebView
 
-        view.addSubview(webView)
+        view.addSubview(wkWebView)
 
         // Get toolbar constraint
         guard let toolbar = view.subviews.first(where: { $0 is UIToolbar }) as? UIToolbar else { return }
 
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: toolbar.topAnchor)
+            wkWebView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            wkWebView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wkWebView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            wkWebView.bottomAnchor.constraint(equalTo: toolbar.topAnchor)
         ])
     }
 
