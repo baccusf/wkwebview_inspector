@@ -14,7 +14,7 @@ public class WebViewInspectorViewController: UIViewController {
     // MARK: - Properties
 
     private weak var inspector: WebViewInspectorImpl?
-    private var inspectorView: WebViewInspectorView!
+    private var inspectorView: WebViewInspectorView?
 
     private var currentSize: CGSize = CGSize(
         width: WebViewInspectorConstants.defaultWidgetWidth,
@@ -25,12 +25,12 @@ public class WebViewInspectorViewController: UIViewController {
     private var lastNonMaximizedOrigin: CGPoint?
 
     // Dragging properties
-    private var panGestureRecognizer: UIPanGestureRecognizer!
+    private var panGestureRecognizer: UIPanGestureRecognizer?
     private var initialTouchPoint: CGPoint = .zero
 
     // Size constraints
-    private var widthConstraint: NSLayoutConstraint!
-    private var heightConstraint: NSLayoutConstraint!
+    private var widthConstraint: NSLayoutConstraint?
+    private var heightConstraint: NSLayoutConstraint?
 
     // MARK: - Initialization
 
@@ -77,12 +77,15 @@ public class WebViewInspectorViewController: UIViewController {
 
     private func setupGestures() {
         // Pan gesture for dragging
-        panGestureRecognizer = UIPanGestureRecognizer(target: self, action: #selector(handlePanGesture(_:)))
-        panGestureRecognizer.delegate = self
-        view.addGestureRecognizer(panGestureRecognizer)
+        let panGesture = UIPanGestureRecognizer(target: self, action: #selector(handlePanGesture(_:)))
+        panGesture.delegate = self
+        view.addGestureRecognizer(panGesture)
+        panGestureRecognizer = panGesture
     }
 
     private func setupConstraints() {
+        guard let inspectorView = inspectorView else { return }
+
         // Create width and height constraints for the main view
         let widthConstraint = view.widthAnchor.constraint(equalToConstant: currentSize.width)
         let heightConstraint = view.heightAnchor.constraint(equalToConstant: currentSize.height)
@@ -262,13 +265,13 @@ public class WebViewInspectorViewController: UIViewController {
         }
 
         // Update size constraints
-        widthConstraint.constant = newSize.width
-        heightConstraint.constant = newSize.height
+        widthConstraint?.constant = newSize.width
+        heightConstraint?.constant = newSize.height
 
         let shouldDeferContentUpdate = sizeMode != .minimal
 
         if !shouldDeferContentUpdate {
-            inspectorView.updateForSizeMode(sizeMode)
+            inspectorView?.updateForSizeMode(sizeMode)
         }
 
         // Animate size change using constraints
@@ -321,7 +324,7 @@ public class WebViewInspectorViewController: UIViewController {
             self.view.layoutIfNeeded()
         }, completion: { _ in
             if shouldDeferContentUpdate {
-                self.inspectorView.updateForSizeMode(sizeMode)
+                self.inspectorView?.updateForSizeMode(sizeMode)
             }
         })
     }
