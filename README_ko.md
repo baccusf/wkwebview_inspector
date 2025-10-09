@@ -6,6 +6,8 @@
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
 [![Version](https://img.shields.io/badge/Version-0.0.9-red.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Built with Claude](https://img.shields.io/badge/Built%20with-Claude-5A67D8.svg)](https://claude.ai)
+[![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10a37f.svg)](https://openai.com/codex)
 
 **다른 언어로 읽기**: [English](README.md) | [日本語](README_ja.md)
 
