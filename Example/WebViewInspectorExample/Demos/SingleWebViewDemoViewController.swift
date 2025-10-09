@@ -13,7 +13,7 @@ class SingleWebViewDemoViewController: UIViewController {
 
     // MARK: - Properties
 
-    private var webView: WKWebView!
+    private var webView: WKWebView?
     private let webViewId = "demo-webview"
 
     private let testURLs = [
@@ -120,7 +120,7 @@ class SingleWebViewDemoViewController: UIViewController {
         view.addSubview(webView)
 
         // Get toolbar constraint
-        let toolbar = view.subviews.first { $0 is UIToolbar } as! UIToolbar
+        guard let toolbar = view.subviews.first(where: { $0 is UIToolbar }) as? UIToolbar else { return }
 
         NSLayoutConstraint.activate([
             webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
@@ -131,6 +131,8 @@ class SingleWebViewDemoViewController: UIViewController {
     }
 
     private func setupInspector() {
+        guard let webView = webView else { return }
+
         // Initialize WebViewInspector in development mode
         WebViewInspector.initializeDevelopment(
             maxConsoleLogCount: 500,
@@ -146,7 +148,8 @@ class SingleWebViewDemoViewController: UIViewController {
     }
 
     private func loadDefaultPage() {
-        guard let url = URL(string: testURLs[0]) else { return }
+        guard let webView = webView,
+              let url = URL(string: testURLs[0]) else { return }
         let request = URLRequest(url: url)
         webView.load(request)
 
@@ -157,19 +160,19 @@ class SingleWebViewDemoViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func goBack() {
-        if webView.canGoBack {
-            webView.goBack()
+        if webView?.canGoBack == true {
+            webView?.goBack()
         }
     }
 
     @objc private func goForward() {
-        if webView.canGoForward {
-            webView.goForward()
+        if webView?.canGoForward == true {
+            webView?.goForward()
         }
     }
 
     @objc private func refresh() {
-        webView.reload()
+        webView?.reload()
     }
 
     @objc private func showURLPicker() {
@@ -209,7 +212,8 @@ class SingleWebViewDemoViewController: UIViewController {
     }
 
     private func loadURL(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
+        guard let webView = webView,
+              let url = URL(string: urlString) else { return }
         let request = URLRequest(url: url)
         webView.load(request)
 

@@ -10,7 +10,7 @@ import WebKit
 
 class ScriptExecutionDemoViewController: UIViewController {
 
-    private var webView: WKWebView!
+    private var webView: WKWebView?
     private let webViewId = "script-demo-webview"
 
     override func viewDidLoad() {
@@ -36,12 +36,15 @@ class ScriptExecutionDemoViewController: UIViewController {
         let configuration = WKWebViewConfiguration()
         configuration.preferences.javaScriptEnabled = true
 
-        webView = WKWebView(frame: view.bounds, configuration: configuration)
-        webView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(webView)
+        let wkWebView = WKWebView(frame: view.bounds, configuration: configuration)
+        wkWebView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        webView = wkWebView
+        view.addSubview(wkWebView)
     }
 
     private func loadDemoPage() {
+        guard let webView = webView else { return }
+
         let htmlContent = """
         <!DOCTYPE html>
         <html>
