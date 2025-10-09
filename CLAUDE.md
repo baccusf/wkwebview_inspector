@@ -77,12 +77,19 @@ Sources/WebViewInspector/
 ├── UI/ (iOS only)                     # User interface
 │   ├── WebViewInspectorOverlayWindow.swift  # Floating window
 │   ├── WebViewInspectorViewController.swift # Main controller
-│   └── WebViewInspectorView.swift           # Complete UI
+│   └── WebViewInspectorView.swift           # Complete UI with component extraction
 ├── Services/                          # Business logic
-│   └── WebViewInspectorScriptHistory.swift # History management
+│   └── WebViewInspectorScriptHistory.swift # History management with UserDefaults
 └── Utils/                             # Constants & utilities
-    └── WebViewInspectorConstants.swift      # UI constants
+    └── WebViewInspectorConstants.swift      # UI constants and colors
 ```
+
+### UI Component Organization
+The `WebViewInspectorView.swift` follows a component-based architecture:
+- **Setup Methods**: Individual setup functions for each UI component
+- **Button Configurations**: Centralized button factory methods with SF Symbols
+- **Layout Helpers**: Reusable layout constraint builders
+- **State Management**: Clear separation between UI state and business logic
 
 ### Key Design Patterns
 
@@ -260,6 +267,21 @@ for (index, webView) in webViews.enumerated() {
 - Ensure macOS compatibility for core functionality
 - Test both platforms when making changes
 
+## Recent Updates
+
+### UI Refactoring (Latest)
+- **Component Extraction**: UI components separated into individual setup methods
+- **Button Factory Methods**: Centralized button creation with consistent SF Symbol usage
+- **Improved Minimal Mode**: Better spacing and layout in minimal mode
+- **Color Scheme Updates**: Enhanced readability with updated color palette
+- **Text Field Customization**: Proper appearance settings for dark/light mode support
+
+### Code Quality Improvements
+- **Method Organization**: Logical grouping of setup, layout, and action methods
+- **Constants Usage**: Consistent use of predefined constants from `WebViewInspectorConstants`
+- **Memory Management**: Proper weak references and cleanup in closures
+- **Error Handling**: Improved error messages and fallback behaviors
+
 ## Common Issues & Solutions
 
 ### Inspector Not Appearing
@@ -276,6 +298,11 @@ for (index, webView) in webViews.enumerated() {
 - Ensure active WebView is set via `setActiveWebView()`
 - Verify WebView has loaded content before execution
 - Check JavaScript syntax and error handling
+
+### Script History Not Persisting
+- Check UserDefaults storage permissions
+- Verify `enableScriptHistory` is set to `true` in configuration
+- Ensure proper app sandboxing settings
 
 ### Build Issues
 - Verify Swift 5.7+ and iOS 13+ requirements
