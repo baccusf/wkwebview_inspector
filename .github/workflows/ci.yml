@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test & iOS Simulator Verify
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Swift Package (macOS)
+        run: swift build
+
+      - name: Run Unit Tests
+        run: swift test
+
+      - name: Build for iOS Simulator (iOS 15.0+)
+        run: xcodebuild -scheme WebViewInspector -destination 'generic/platform=iOS Simulator' build

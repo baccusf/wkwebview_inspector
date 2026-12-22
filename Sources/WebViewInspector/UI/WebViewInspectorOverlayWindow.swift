@@ -2,27 +2,39 @@
 //  WebViewInspectorOverlayWindow.swift
 //  WebViewInspector
 //
-//  Overlay window for floating inspector interface
+//  Pass-through floating overlay window with active UIWindowScene discovery.
 //
 
 #if canImport(UIKit)
 import UIKit
 
-/// Floating overlay window for WebView Inspector
-public class WebViewInspectorOverlayWindow: UIWindow {
+/// Floating overlay window for WebView Inspector.
+public final class WebViewInspectorOverlayWindow: UIWindow {
 
     // MARK: - Properties
 
-    private weak var inspector: WebViewInspectorImpl?
-    private var viewController: WebViewInspectorViewController?
+    private weak var inspector: WebViewInspectorProtocol?
+    private var inspectorViewController: WebViewInspectorViewController?
+
+    // MARK: - Scene Discovery
+
+    static func activeWindowScene() -> UIWindowScene? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.first(where: { $0.activationState == .foregroundActive })
+            ?? scenes.first(where: { $0.activationState == .foregroundInactive })
+            ?? scenes.first
+    }
 
     // MARK: - Initialization
 
-    public init(inspector: WebViewInspectorImpl) {
+    public init(inspector: WebViewInspectorProtocol) {
         self.inspector = inspector
 
-        // Initialize with screen bounds
-        super.init(frame: UIScreen.main.bounds)
+        if let scene = Self.activeWindowScene() {
+            super.init(windowScene: scene)
+        } else {
+            super.init(frame: UIScreen.main.bounds)
+        }
 
         setupWindow()
         setupViewController()
@@ -35,47 +47,33 @@ public class WebViewInspectorOverlayWindow: UIWindow {
     // MARK: - Setup
 
     private func setupWindow() {
-        // Set window level to appear above other content
         windowLevel = UIWindow.Level.alert + 1
-
-        // Make window transparent
-        backgroundColor = UIColor.clear
-
-        // Enable touch events
+        backgroundColor = .clear
         isUserInteractionEnabled = true
-
-        // Handle different iOS versions for scene support
-        if #available(iOS 13.0, *) {
-            // Find the current window scene
-            if let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene {
-                windowScene = scene
-            }
-        }
     }
 
     private func setupViewController() {
         guard let inspector = inspector else { return }
-
-        viewController = WebViewInspectorViewController(inspector: inspector)
-        rootViewController = viewController
+        let vc = WebViewInspectorViewController(inspector: inspector)
+        inspectorViewController = vc
+        rootViewController = vc
     }
 
     // MARK: - Public Methods
 
-    /// Show the overlay window
     public func show() {
+        if windowScene == nil, let scene = Self.activeWindowScene() {
+            windowScene = scene
+        }
         isHidden = false
-        makeKeyAndVisible()
-
-        // Animate appearance
         alpha = 0
         UIView.animate(withDuration: WebViewInspectorConstants.animationDuration) {
             self.alpha = 1
         }
     }
 
-    /// Hide the overlay window
     public func hide() {
+        endEditing(true)
         UIView.animate(withDuration: WebViewInspectorConstants.animationDuration, animations: {
             self.alpha = 0
         }) { _ in
@@ -84,30 +82,32 @@ public class WebViewInspectorOverlayWindow: UIWindow {
         }
     }
 
-    /// Update console logs in the UI
     public func updateConsoleLogs() {
-        viewController?.updateConsoleLogs()
+        inspectorViewController?.updateConsoleLogs()
     }
 
-    /// Refresh WebView selector state
     public func updateWebViewSelector() {
-        viewController?.updateWebViewSelector()
+        inspectorViewController?.updateWebViewSelector()
     }
 
     // MARK: - Touch Handling
 
     public override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        // Only handle touches on the inspector view, not the entire window
-        guard let inspectorView = viewController?.view else {
+        guard let vc = inspectorViewController,
+              let container = vc.interactiveContainerView else {
             return nil
         }
 
-        let inspectorPoint = convert(point, to: inspectorView)
-        if inspectorView.bounds.contains(inspectorPoint) {
-            return super.hitTest(point, with: event)
+        let localPoint = convert(point, to: container)
+        guard container.bounds.contains(localPoint) else {
+            return nil
         }
 
-        return nil
+        // Only become key window when user actually interacts with the inspector overlay
+        if !isKeyWindow {
+            makeKey()
+        }
+        return super.hitTest(point, with: event)
     }
 }
 #endif

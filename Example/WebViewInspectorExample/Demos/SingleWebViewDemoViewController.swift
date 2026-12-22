@@ -45,6 +45,27 @@ class SingleWebViewDemoViewController: UIViewController {
         title = "Single WebView Demo"
         view.backgroundColor = UIColor.systemBackground
 
+        // Hidden 5-tap gesture trigger on navigation title view
+        let titleLabel = UILabel()
+        titleLabel.text = "Single WebView Demo (5x Tap)"
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        titleLabel.addWebViewInspectorTapTrigger(tapCount: 5, window: 2.0, enabled: true)
+        navigationItem.titleView = titleLabel
+
+        let sheetButton = UIBarButtonItem(
+            image: UIImage(systemName: "rectangle.bottomhalf.inset.filled"),
+            style: .plain,
+            target: self,
+            action: #selector(presentEmbeddedSheet)
+        )
+        let floatingButton = UIBarButtonItem(
+            image: UIImage(systemName: "ladybug"),
+            style: .plain,
+            target: self,
+            action: #selector(toggleFloatingButton)
+        )
+        navigationItem.rightBarButtonItems = [sheetButton, floatingButton]
+
         // Add toolbar with controls
         setupToolbar()
     }
@@ -105,13 +126,19 @@ class SingleWebViewDemoViewController: UIViewController {
     }
 
     private func setupWebView() {
+        // Initialize before creating WKWebView to support 0ms start-time capture
+        WebViewInspector.initializeDevelopment(
+            maxConsoleLogCount: 500,
+            enableScriptHistory: true,
+            enableNetworkMonitoring: true,
+            localizations: .current,
+            theme: .system,
+            debugMode: true
+        )
+
         let configuration = WKWebViewConfiguration()
-
-        // Enable JavaScript
-        configuration.preferences.javaScriptEnabled = true
-
-        // Allow arbitrary loads for demo purposes
-        configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        // Pre-arm AT_DOCUMENT_START console & network capture before initial page load
+        WebViewInspector.prepare(configuration, webViewId: webViewId, enableNetworkMonitoring: true)
 
         let wkWebView = WKWebView(frame: .zero, configuration: configuration)
         wkWebView.navigationDelegate = self
@@ -134,18 +161,13 @@ class SingleWebViewDemoViewController: UIViewController {
     private func setupInspector() {
         guard let webView = webView else { return }
 
-        // Initialize WebViewInspector in development mode
-        WebViewInspector.initializeDevelopment(
-            maxConsoleLogCount: 500,
-            enableScriptHistory: true,
-            debugMode: true
+        // Zero-wrapper registration with parameter-controlled URL KVO & start-time network capture
+        webView.registerInspector(
+            id: webViewId,
+            url: testURLs[0],
+            observeURL: true,
+            enableNetworkMonitoring: true
         )
-
-        // Register the WebView
-        WebViewInspector.registerWebView(webViewId, webView: webView, url: testURLs[0])
-
-        print("🚀 WebViewInspector initialized for single WebView demo")
-        print("📱 WebView registered with ID: \(webViewId)")
     }
 
     private func loadDefaultPage() {
@@ -210,6 +232,18 @@ class SingleWebViewDemoViewController: UIViewController {
     @objc private func toggleInspector() {
         WebViewInspector.toggle()
         print("🔍 Inspector toggled")
+    }
+
+    @objc private func presentEmbeddedSheet() {
+        WebViewInspectorPanelViewController.presentSheet(from: self)
+    }
+
+    @objc private func toggleFloatingButton() {
+        if WebViewInspector.isFloatingButtonVisible {
+            WebViewInspector.hideFloatingButton()
+        } else {
+            WebViewInspector.showFloatingButton()
+        }
     }
 
     private func loadURL(_ urlString: String) {

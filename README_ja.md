@@ -1,179 +1,153 @@
-# WebView Inspector
+# WebView Inspector 🔍
 
 [![Swift](https://img.shields.io/badge/Swift-5.7+-orange.svg)](https://swift.org)
-[![Platform](https://img.shields.io/badge/Platform-iOS%2013%2B%20%7C%20macOS%2011%2B-blue.svg)](https://developer.apple.com)
+[![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
-[![Version](https://img.shields.io/badge/Version-0.0.9-red.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
-[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Built with Claude](https://img.shields.io/badge/Built%20with-Claude-5A67D8.svg)](https://claude.ai)
 [![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10a37f.svg)](https://openai.com/codex)
 
-**他の言語で読む**: [English](README.md) | [한국어](README_ko.md)
+**他の言語で読む**: [English](README.md) | [한국어](README_ko.md) | **日本語**
 
 ---
 
-### 🎯 iOS向けゼロ設定WebViewデバッグツール
+### 🎯 iOS `WKWebView` 向けモダン・インアプリ DevTools スイート
 
-WebView Inspectorは、iOSアプリケーションのWKWebViewに対してリアルタイムコンソール監視とJavaScript実行機能を提供する強力なデバッグツールです。自動UI注入と外部依存関係なしの構造により、開発ワークフローにシームレスに統合されます。
+**WebView Inspector** は、外部依存ゼロの純粋な Swift/UIKit (+ SwiftUI) 製 `WKWebView` デバッグスイートです。**4タブ DevTools インターフェース**（`コンソール`・`ネットワーク`・`ストレージ`・`情報`）、折りたたみ可能な JSON ツリービューア、WebView 開始時から収集可能なネットワークモニター（POSIX cURL コピー対応）、`WKHTTPCookieStore` による `HttpOnly` Cookie 検査、8言語ローカライズ、ダーク/ライト/システムテーマをフローティングオーバーレイまたは埋め込みパネルとして提供します。
 
-### ✨ 主な機能
+---
 
-- 🚀 **ゼロ設定自動UI注入** - 手動設定不要
-- 📊 **リアルタイムコンソール監視** - ログ、警告、エラーを即座に表示
-- 💻 **強化されたJavaScript実行** - インテリジェントな結果処理でスクリプトを実行
-- 📝 **スマートスクリプト履歴** - 検索と管理機能を備えた永続的な保存
-- 🔄 **マルチWebViewサポート** - 複数のWebView間でシームレスに切り替え
-- 🎨 **ドラッグ可能なオーバーレイインターフェース** - 最小、通常、フルスクリーンモード
-- 🏗️ **Pure Swift実装** - 外部依存関係なし
+## ✨ 主な機能
 
-### 📦 インストール
+### 💻 **リッチコンソール & キャッシュ付き JSON ツリービューア**
+- **リアルタイムコンソール監視**: `console.log` / `warn` / `error` / `info` / `debug` を WebView ごとに正確に取得（循環参照安全なシリアライズ対応）。
+- **フィルター・検索・ブックマーク・コピー**: レベルフィルターチップ、キーワード検索、ブックマーク、ワンタップコピー。
+- **JSON ツリー (`WebViewInspectorJsonTreeView`)**: シンタックスハイライト、`ツリー`/`Raw` 切替、`path: value` コピー、`NSCache` による高速キャッシュ、10KB 超ペイロードのオンデマンド `JSONを展開`。
+- **強化された JS 実行エンジン (`WebViewInspectorScriptUtils`)**: UTF-8 安全な Base64 デコード（日本語・韓国語・絵文字対応）、複数行・オブジェクトリテラル・トップレベル `return`、DOM / 循環参照の安全なシリアライズ。
 
-#### Swift Package Manager
+### 🌐 **ネットワークモニター (`fetch` / `XHR`) — Opt-in & WebView 開始時収集**
+- **オーバーレイ表示前からの自動収集**:
+  - グローバル設定（`enableNetworkMonitoring: true`）、WebView 登録時パラメーター（`registerInspector(..., enableNetworkMonitoring: true)`）、または生成前フック（`WebViewInspector.prepare(configuration, webViewId:enableNetworkMonitoring:)`）により初回ロード 0ms から収集可能。
+- **ワンタップ開始 / 停止 & 自動開始トグル**: 停止時は元の `fetch`/`XHR` を復元し、既存ログとホストアプリの `WKUserScript` を保持。
+- **フィルター & cURL コピー**: メソッド / `ERR` / `SLOW` フィルター、エラーサマリーバナー、JSON ツリー詳細表示、ワンクリック **cURL コピー**。
 
-`Package.swift`に追加:
+### 🗄️ **ストレージ & Cookie (`WKHTTPCookieStore` + `document.cookie`)**
+- `localStorage`、`sessionStorage`、`Cookies` の検索・コピー・追加・編集・削除・全削除に対応。
+- **ネイティブ `HttpOnly` / `Secure` Cookie 対応**: `WKHTTPCookieStore` との統合により JS から参照できない `HttpOnly` Cookie も確認・削除可能。JSON 値はインラインツリーで展開表示。
+
+### 🧭 **ナビゲーション & ページ情報**
+- 戻る / 進む / 再読み込み、自動 `https://` 補完 URL バー、タップでコピー可能な診断カード（タイトル・URL・読み込み状態・ビューポート/DPR・DOM ノード数・読み込み時間・User Agent）。
+
+### ⚡ **Zero-Wrapper DX・エントリートリガー・埋め込みパネル**
+- `WKWebView.registerInspector(id:url:observeURL:enableNetworkMonitoring:)`（弱参照 `NSMapTable` + 自動 ID + `observeURL` KVO 制御）。
+- 隠し 5 タップトリガー（`UIView.addWebViewInspectorTapTrigger`）、エッジスナップ付きフローティングボタン（`WebViewInspector.showFloatingButton()`）。
+- iOS 15+ ボトムシート（`WebViewInspectorPanelViewController.presentSheet(from:)`）、UIKit（`WebViewInspectorPanelView`）、SwiftUI（`WebViewInspectorPanel`）埋め込み対応。
+
+---
+
+## 📦 インストール
+
+### Swift Package Manager
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "0.0.9")
+    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "1.0.0")
 ]
 ```
 
-またはXcodeで:
-1. File → Add Package Dependencies
-2. 入力: `https://github.com/baccusf/wkwebview_inspector.git`
-3. バージョン: `0.0.9`
-4. Add Packageをクリック
-
-#### CocoaPods
-
-`Podfile`に追加:
+### CocoaPods
 
 ```ruby
-pod 'WebViewInspector', '~> 0.0.9'
+pod 'WebViewInspector', '~> 1.0.0'
 ```
 
-その後実行:
-```bash
-pod install
-```
+---
 
-### 🚀 クイックスタート
+## 🚀 クイックスタート
 
 ```swift
-import WebViewInspector
+import UIKit
 import WebKit
+import WebViewInspector
 
-class ViewController: UIViewController {
-    @IBOutlet weak var webView: WKWebView!
+final class WebViewController: UIViewController {
+    private var webView: WKWebView!
 
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        // 開発モードで初期化
         #if DEBUG
-        WebViewInspector.quickSetupDevelopment(
-            webView: webView,
-            id: "main"
+        WebViewInspector.initializeDevelopment(
+            enableNetworkMonitoring: true, // オーバーレイを閉じる前・開く前から収集
+            localizations: .current,
+            theme: .system
         )
         #endif
 
-        // Webコンテンツをロード
-        webView.load(URLRequest(url: URL(string: "https://example.com")!))
+        let configuration = WKWebViewConfiguration()
+        #if DEBUG
+        // オプション: WKWebView 生成前に呼ぶと初回ロード 0ms のリクエスト・ログも取りこぼさず収集
+        WebViewInspector.prepare(configuration, webViewId: "main", enableNetworkMonitoring: true)
+        #endif
+
+        webView = WKWebView(frame: view.bounds, configuration: configuration)
+        view.addSubview(webView)
+
+        #if DEBUG
+        webView.registerInspector(
+            id: "main",
+            observeURL: true,
+            enableNetworkMonitoring: true
+        )
+        WebViewInspector.showFloatingButton()
+        #endif
+
+        webView.load(URLRequest(url: URL(string: "https://apple.com")!))
     }
 
     deinit {
         #if DEBUG
-        WebViewInspector.unregisterWebView("main")
+        webView?.unregisterInspector()
         #endif
     }
 }
 ```
 
-### 🎮 使用方法
-
-#### Inspectorの表示/非表示
+### エントリートリガー & 埋め込みパネル
 
 ```swift
-// Inspectorオーバーレイを表示
-WebViewInspector.show()
+// 任意の UIView に隠し 5 タップトリガーを追加
+logoView.addWebViewInspectorTapTrigger(tapCount: 5, window: 2.0, enabled: true)
 
-// Inspectorオーバーレイを非表示
-WebViewInspector.hide()
+// フローティングボタンの表示・非表示
+WebViewInspector.showFloatingButton(initialAlignment: .bottomRight)
+WebViewInspector.hideFloatingButton()
 
-// 表示状態をトグル
-WebViewInspector.toggle()
+// iOS 15+ リサイズ可能シートで表示
+WebViewInspectorPanelViewController.presentSheet(from: self, initialTab: .network)
+
+// SwiftUI への埋め込み
+// WebViewInspectorPanel(initialTab: .console)
 ```
 
-#### JavaScriptの実行
+---
 
-```swift
-// 同期実行
-if let result = WebViewInspector.executeScript("document.title") {
-    print("ページタイトル: \(result)")
-}
+## 🔄 マイグレーションガイド (v0.0.9 → v1.0.0)
 
-// 非同期実行
-Task {
-    if let result = await WebViewInspector.executeScriptAsync("fetch('/api/data')") {
-        print("API結果: \(result)")
-    }
-}
-```
+1. **最小サポート OS**: `iOS 13.0` → **`iOS 15.0`**（SwiftPM 単体テスト用に `macOS 12.0`）。
+2. **Zero-Wrapper 拡張**: `webView.registerInspector(id:observeURL:enableNetworkMonitoring:)` により `WKNavigationDelegate` のボイラープレートなしで URL 追跡とネットワーク収集を制御できます。
+3. **WebView 開始時ネットワーク収集**: `initializeDevelopment(enableNetworkMonitoring: true)`、`registerInspector(..., enableNetworkMonitoring: true)`、または `WebViewInspector.prepare(configuration, webViewId:enableNetworkMonitoring: true)` を利用できます。
 
-#### マルチWebView管理
+---
 
-```swift
-// 複数のWebViewを登録
-WebViewInspector.registerWebView("tab1", webView: webView1)
-WebViewInspector.registerWebView("tab2", webView: webView2)
+## 📱 要件
 
-// アクティブなWebViewを切り替え
-WebViewInspector.setActiveWebView("tab2")
+- **iOS 15.0+**（SwiftPM 単体テスト用に `macOS 12.0+`）
+- **Swift 5.7+**
+- **Xcode 14.0+**
 
-// 登録されたすべてのWebViewを取得
-let webViewIds = WebViewInspector.getRegisteredWebViewIds()
-```
+## 📄 ライセンス
 
-### ⚙️ 詳細設定
-
-```swift
-let config = WebViewInspectorConfig(
-    maxConsoleLogCount: 500,           // 保持する最大コンソールログ数
-    enableScriptHistory: true,         // 永続的なスクリプト履歴を有効化
-    enableAutoResultLogging: true,     // 実行結果の自動ログ
-    enableBase64ScriptEncoding: false, // スクリプトのBase64エンコード
-    debugMode: true                    // デバッグログを有効化
-)
-
-WebViewInspector.initialize(config: config)
-```
-
-### 🎨 UIカスタマイズ
-
-Inspectorオーバーレイは3つの表示モードを提供します：
-- **最小モード**: 必須情報のみを表示するコンパクトビュー
-- **通常モード**: コンソールとコントロールのバランスが取れたビュー
-- **フルモード**: 最大の可視性を提供する拡張ビュー
-
-ユーザーはオーバーレイをドラッグして画面上のどこにでも再配置できます。
-
-### 📱 要件
-
-- iOS 13.0+ / macOS 11.0+
-- Swift 5.7+
-- Xcode 14.0+
-
-### 🤝 貢献
-
-貢献を歓迎します！お気軽にPull Requestを提出してください。
-
-### 📄 ライセンス
-
-MITライセンス - 詳細は[LICENSE](LICENSE)ファイルをご覧ください。
-
-### 🔗 リンク
-
-- [ドキュメント](https://github.com/baccusf/wkwebview_inspector/wiki)
-- [問題を報告](https://github.com/baccusf/wkwebview_inspector/issues)
-- [サンプルプロジェクト](https://github.com/baccusf/wkwebview_inspector/tree/main/Example)
+MIT ライセンス — 詳細は [LICENSE](LICENSE) をご覧ください。
