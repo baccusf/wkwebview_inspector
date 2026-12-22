@@ -23,8 +23,9 @@ class MainViewController: UIViewController {
             DemoItem(title: "JavaScript Execution", subtitle: "Execute custom scripts", action: .scriptExecution)
         ]),
         ("Advanced Features", [
+            DemoItem(title: "Element Inspector Lab", subtitle: "Pick DOM, Box Model, Shadow DOM & Live Editing", action: .elementInspector),
             DemoItem(title: "Network & Storage Lab", subtitle: "fetch/XHR capture, localStorage & Cookies", action: .scriptHistory),
-            DemoItem(title: "Theme, Language & Triggers", subtitle: "Dark/Light/System, 8 languages, sheet & 5x tap", action: .configurationDemo),
+            DemoItem(title: "Theme, Language & Triggers", subtitle: "Live setTheme/setLocalizations, sheet & 5x tap", action: .configurationDemo),
             DemoItem(title: "Error & JSON Tree", subtitle: "JSON Tree, >10KB lazy parse, circular & DOM", action: .errorHandling),
             DemoItem(title: "Performance Testing", subtitle: "500-log batch ingestion & scroll benchmark", action: .performanceTesting)
         ]),
@@ -150,6 +151,8 @@ class MainViewController: UIViewController {
             presentConsoleLoggingDemo()
         case .scriptExecution:
             presentScriptExecutionDemo()
+        case .elementInspector:
+            presentElementInspectorDemo()
         case .scriptHistory:
             presentScriptHistoryDemo()
         case .configurationDemo:
@@ -192,6 +195,11 @@ class MainViewController: UIViewController {
 
     private func presentScriptExecutionDemo() {
         let demoVC = ScriptExecutionDemoViewController()
+        navigationController?.pushViewController(demoVC, animated: true)
+    }
+
+    private func presentElementInspectorDemo() {
+        let demoVC = ElementInspectorDemoViewController()
         navigationController?.pushViewController(demoVC, animated: true)
     }
 
@@ -263,6 +271,7 @@ enum DemoAction {
     case multipleWebViews
     case consoleLogging
     case scriptExecution
+    case elementInspector
     case scriptHistory
     case configurationDemo
     case errorHandling

@@ -69,6 +69,16 @@ public final class WebViewInspector: @unchecked Sendable {
         return isInitialized ? shared.implementation.isNetworkAutoStartEnabled : false
     }
 
+    /// Whether interactive HTML element pick mode is currently active.
+    public static var isElementPickerActive: Bool {
+        return isInitialized ? shared.implementation.isElementPickerActive : false
+    }
+
+    /// Most recently selected DOM element snapshot, if any.
+    public static var selectedElement: WebViewInspectorElementInfo? {
+        return isInitialized ? shared.implementation.selectedElement : nil
+    }
+
     // MARK: - Initialization
 
     private init() {}
@@ -154,6 +164,27 @@ public final class WebViewInspector: @unchecked Sendable {
     public static func initialize(config: WebViewInspectorConfig) {
         setInitialized(true)
         shared.implementation.initialize(config: config)
+    }
+
+    /// Updates the active configuration at runtime without losing registered WebViews,
+    /// console/network logs, or selected DOM element state.
+    public static func updateConfig(_ config: WebViewInspectorConfig) {
+        guard isInitialized else { return }
+        shared.implementation.updateConfig(config)
+    }
+
+    /// Updates the visual theme of all mounted inspector overlays and panels at runtime.
+    public static func setTheme(_ theme: WebViewInspectorTheme) {
+        guard isInitialized else { return }
+        let updated = shared.implementation.config.copyWith(theme: theme)
+        shared.implementation.updateConfig(updated)
+    }
+
+    /// Updates the UI localizations of all mounted inspector overlays and panels at runtime.
+    public static func setLocalizations(_ localizations: WebViewInspectorLocalizations) {
+        guard isInitialized else { return }
+        let updated = shared.implementation.config.copyWith(localizations: localizations)
+        shared.implementation.updateConfig(updated)
     }
 
     /// Dispose the inspector and clear registered state (idempotent).
@@ -407,6 +438,102 @@ public final class WebViewInspector: @unchecked Sendable {
     public static func getNetworkLogs() -> [WebViewInspectorNetworkLog] {
         guard isInitialized else { return [] }
         return shared.implementation.getNetworkLogs()
+    }
+
+    // MARK: - Element Inspector & Live DOM Editing Methods
+
+    /// Starts interactive HTML element pick mode on `webViewId` (or active WebView when `nil`).
+    @discardableResult
+    public static func startElementPicker(webViewId: String? = nil) async -> Bool {
+        guard isInitialized else { return false }
+        return await shared.implementation.startElementPicker(webViewId: webViewId)
+    }
+
+    /// Stops interactive HTML element pick mode.
+    @discardableResult
+    public static func stopElementPicker(clearHighlight: Bool = false) async -> Bool {
+        guard isInitialized else { return false }
+        return await shared.implementation.stopElementPicker(clearHighlight: clearHighlight)
+    }
+
+    /// Removes the Box Model highlight overlay from the active WebView.
+    @discardableResult
+    public static func clearElementHighlight() async -> Bool {
+        guard isInitialized else { return false }
+        return await shared.implementation.clearElementHighlight()
+    }
+
+    /// Navigates from `window.$0` to its parent, sibling, or child node.
+    @discardableResult
+    public static func selectRelativeElement(
+        _ direction: WebViewInspectorElementDirection,
+        childIndex: Int? = nil
+    ) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.selectRelativeElement(direction, childIndex: childIndex)
+    }
+
+    /// Toggles `display: none` on `window.$0` while preserving its original inline `display`.
+    @discardableResult
+    public static func toggleSelectedElementVisibility() async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.toggleSelectedElementVisibility()
+    }
+
+    /// Deletes `window.$0` with 1-level undo support and selects its parent node.
+    @discardableResult
+    public static func deleteSelectedElement() async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.deleteSelectedElement()
+    }
+
+    /// Restores the most recently deleted element to its original DOM position.
+    @discardableResult
+    public static func undoElementDelete() async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.undoElementDelete()
+    }
+
+    /// Clones `window.$0` (stripping duplicate `id`) right after itself and selects the clone.
+    @discardableResult
+    public static func duplicateSelectedElement() async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.duplicateSelectedElement()
+    }
+
+    /// Updates `textContent` on `window.$0`.
+    @discardableResult
+    public static func setSelectedElementText(_ text: String) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.setSelectedElementText(text)
+    }
+
+    /// Sets or updates an HTML attribute on `window.$0`.
+    @discardableResult
+    public static func setSelectedElementAttribute(name: String, value: String) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.setSelectedElementAttribute(name: name, value: value)
+    }
+
+    /// Removes an HTML attribute from `window.$0`.
+    @discardableResult
+    public static func removeSelectedElementAttribute(name: String) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.removeSelectedElementAttribute(name: name)
+    }
+
+    /// Sets (or removes when `value` is empty) an inline CSS style property on `window.$0`.
+    @discardableResult
+    public static func setSelectedElementStyle(property: String, value: String) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.setSelectedElementStyle(property: property, value: value)
+    }
+
+    /// Appends child HTML inside `window.$0`.
+    @discardableResult
+    public static func insertChildHtmlIntoSelectedElement(_ html: String) async -> WebViewInspectorElementInfo? {
+        guard isInitialized else { return nil }
+        return await shared.implementation.insertChildHtmlIntoSelectedElement(html)
     }
 
     // MARK: - Script Execution Methods

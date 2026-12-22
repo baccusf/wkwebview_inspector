@@ -4,7 +4,7 @@
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
-[![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
+[![Version](https://img.shields.io/badge/Version-2.0.0-blue.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Built with Claude](https://img.shields.io/badge/Built%20with-Claude-5A67D8.svg)](https://claude.ai)
 [![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10a37f.svg)](https://openai.com/codex)
@@ -15,7 +15,7 @@
 
 ### 🎯 iOS `WKWebView` 向けモダン・インアプリ DevTools スイート
 
-**WebView Inspector** は、外部依存ゼロの純粋な Swift/UIKit (+ SwiftUI) 製 `WKWebView` デバッグスイートです。**4タブ DevTools インターフェース**（`コンソール`・`ネットワーク`・`ストレージ`・`情報`）、折りたたみ可能な JSON ツリービューア、WebView 開始時から収集可能なネットワークモニター（POSIX cURL コピー対応）、`WKHTTPCookieStore` による `HttpOnly` Cookie 検査、8言語ローカライズ、ダーク/ライト/システムテーマをフローティングオーバーレイまたは埋め込みパネルとして提供します。
+**WebView Inspector** は、外部依存ゼロの純粋な Swift/UIKit (+ SwiftUI) 製 `WKWebView` デバッグスイートです。**5タブ DevTools インターフェース**（`コンソール`・`要素`・`ネットワーク`・`ストレージ`・`情報`）、Box Model とリアルタイム DOM 編集を備えた要素インスペクター、折りたたみ可能な JSON ツリービューア、WebView 開始時から収集可能なネットワークモニター（POSIX cURL コピー対応）、`WKHTTPCookieStore` による `HttpOnly` Cookie 検査、ランタイム動的テーマ/言語切替、8言語ローカライズをフローティングオーバーレイまたは埋め込みパネルとして提供します。
 
 ---
 
@@ -26,6 +26,11 @@
 - **フィルター・検索・ブックマーク・コピー**: レベルフィルターチップ、キーワード検索、ブックマーク、ワンタップコピー。
 - **JSON ツリー (`WebViewInspectorJsonTreeView`)**: シンタックスハイライト、`ツリー`/`Raw` 切替、`path: value` コピー、`NSCache` による高速キャッシュ、10KB 超ペイロードのオンデマンド `JSONを展開`。
 - **強化された JS 実行エンジン (`WebViewInspectorScriptUtils`)**: UTF-8 安全な Base64 デコード（日本語・韓国語・絵文字対応）、複数行・オブジェクトリテラル・トップレベル `return`、DOM / 循環参照の安全なシリアライズ。
+
+### 🎯 **インタラクティブ要素インスペクター & リアルタイム DOM 編集 (`要素` タブ)**
+- **タッチ＆ドラッグ要素選択**: ヘッダーのターゲットボタンまたは `要素を選択`（`WebViewInspector.startElementPicker()`）で上部 `PickBanner` に縮小し、`WKWebView` 上で Box Model ハイライトを確認しながら要素を選択できます（2本指スクロール/ズーム対応）。
+- **CSP 安全 & Open Shadow DOM 対応**: `<style>` タグを注入しないインラインオーバーレイと `shadowRoot.elementFromPoint` 再帰探索に対応。
+- **リアルタイム DOM 編集 & `$0` 連携**: 非表示/表示切替、削除＋1段階元に戻す（Shadow DOM 対応 `isConnected`）、複製、テキスト/属性/インライン CSS 編集、子 HTML 挿入、および `window.$0` コンソール連携。
 
 ### 🌐 **ネットワークモニター (`fetch` / `XHR`) — Opt-in & WebView 開始時収集**
 - **オーバーレイ表示前からの自動収集**:
@@ -52,13 +57,13 @@
 <table>
   <tr>
     <td align="center"><img src="screenshots/ios_console_dark.png" width="210" alt="Console Tab (Dark)"><br><sub><b>コンソール (Dark)</b><br>JSON ツリー · フィルター · フローティングボタン</sub></td>
+    <td align="center"><img src="screenshots/ios_elements_dark.png" width="210" alt="Elements Tab (Dark)"><br><sub><b>要素インスペクター (v2.0)</b><br>DOM 選択 · Box Model · リアルタイム編集</sub></td>
     <td align="center"><img src="screenshots/ios_network_dark.png" width="210" alt="Network Tab"><br><sub><b>ネットワーク</b><br>監視中 · 停止/自動開始 · SLOW · cURL</sub></td>
-    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>ストレージ &amp; Cookie</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>ストレージ &amp; Cookie</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
     <td align="center"><img src="screenshots/ios_info_dark.png" width="210" alt="Info Tab"><br><sub><b>ナビゲーション &amp; ページ情報</b><br>URL バー · ビューポート / DOM / 読み込み時間</sub></td>
     <td align="center"><img src="screenshots/ios_console_light.png" width="210" alt="Light Theme"><br><sub><b>ライトテーマ</b><br>高コントラストライト / システムテーマ</sub></td>
-    <td></td>
   </tr>
 </table>
 
@@ -70,14 +75,14 @@
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "1.0.0")
+    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "2.0.0")
 ]
 ```
 
 ### CocoaPods
 
 ```ruby
-pod 'WebViewInspector', '~> 1.0.0'
+pod 'WebViewInspector', '~> 2.0.0'
 ```
 
 ---

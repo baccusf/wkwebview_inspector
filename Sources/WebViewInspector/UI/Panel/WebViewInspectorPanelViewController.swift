@@ -7,6 +7,7 @@
 //
 
 #if canImport(UIKit)
+import Combine
 import UIKit
 
 /// Standalone view controller hosting `WebViewInspectorPanelView`.
@@ -14,6 +15,10 @@ import UIKit
 public final class WebViewInspectorPanelViewController: UIViewController {
 
     public let panelView: WebViewInspectorPanelView
+    private let inspector: WebViewInspectorProtocol
+    private let hasExplicitTheme: Bool
+    private let hasExplicitLocalizations: Bool
+    private var cancellables: Set<AnyCancellable> = []
 
     public init(
         inspector: WebViewInspectorProtocol = WebViewInspector.instance,
@@ -21,6 +26,9 @@ public final class WebViewInspectorPanelViewController: UIViewController {
         localizations: WebViewInspectorLocalizations? = nil,
         initialTab: WebViewInspectorTab = .console
     ) {
+        self.inspector = inspector
+        self.hasExplicitTheme = (theme != nil)
+        self.hasExplicitLocalizations = (localizations != nil)
         self.panelView = WebViewInspectorPanelView(
             inspector: inspector,
             theme: theme,
@@ -55,6 +63,20 @@ public final class WebViewInspectorPanelViewController: UIViewController {
                 action: #selector(closeTapped)
             )
         }
+
+        inspector.configPublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] newConfig in
+                guard let self = self else { return }
+                if !self.hasExplicitTheme {
+                    self.view.backgroundColor = newConfig.theme.surface
+                }
+                if !self.hasExplicitLocalizations {
+                    self.title = newConfig.localizations.title
+                }
+            }
+            .store(in: &cancellables)
     }
 
     @objc private func closeTapped() {

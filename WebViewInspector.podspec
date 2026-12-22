@@ -1,12 +1,13 @@
 Pod::Spec.new do |spec|
   spec.name         = "WebViewInspector"
-  spec.version      = "1.0.0"
-  spec.summary      = "A modern WebView DevTools suite for iOS WKWebView applications"
+  spec.version      = "2.0.0"
+  spec.summary      = "A modern 5-tab WebView DevTools suite for iOS WKWebView applications"
   spec.description  = <<-DESC
-                     WebView Inspector provides real-time console monitoring with JSON tree viewer,
-                     opt-in fetch/XHR network monitoring with cURL export, localStorage/sessionStorage/Cookies
-                     (including HttpOnly via WKHTTPCookieStore) management, page diagnostics,
-                     multi-WebView switching, 8-language localization, and dark/light/system DevTools themes.
+                     WebView Inspector provides a 5-tab DevTools suite for iOS WKWebView:
+                     interactive HTML Element Inspector & live DOM editing with Box Model and Shadow DOM support,
+                     real-time console monitoring with JSON tree viewer, opt-in/start-time fetch & XHR network
+                     monitoring with cURL export, localStorage/sessionStorage/Cookies (including HttpOnly via
+                     WKHTTPCookieStore), page diagnostics, reactive runtime theme/locale switching, and Swift 6 support.
                      DESC
 
   spec.homepage     = "https://github.com/baccusf/wkwebview_inspector"

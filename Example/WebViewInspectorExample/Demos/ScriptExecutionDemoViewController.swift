@@ -291,11 +291,13 @@ class ConfigurationDemoViewController: UIViewController {
 
         themeSegment.selectedSegmentIndex = 0
         langSegment.selectedSegmentIndex = 0
+        themeSegment.addTarget(self, action: #selector(liveConfigChanged), for: .valueChanged)
+        langSegment.addTarget(self, action: #selector(liveConfigChanged), for: .valueChanged)
 
         statusLabel.font = .systemFont(ofSize: 13)
         statusLabel.textColor = .secondaryLabel
         statusLabel.numberOfLines = 0
-        statusLabel.text = "Select a theme and language, then open the embedded sheet or toggle the floating button."
+        statusLabel.text = "Switching theme or language updates mounted overlays live via setTheme / setLocalizations without losing state."
 
         let tapBox = UILabel()
         tapBox.text = "Tap here 5 times rapidly (within 2s)\nto trigger WebViewInspector"
@@ -359,11 +361,23 @@ class ConfigurationDemoViewController: UIViewController {
     }
 
     private func applyConfig() {
-        WebViewInspector.initializeDevelopment(
-            enableNetworkMonitoring: true,
-            localizations: selectedLocalization,
-            theme: selectedTheme
-        )
+        if !WebViewInspector.isInitialized {
+            WebViewInspector.initializeDevelopment(
+                enableNetworkMonitoring: true,
+                localizations: selectedLocalization,
+                theme: selectedTheme
+            )
+        } else {
+            WebViewInspector.setTheme(selectedTheme)
+            WebViewInspector.setLocalizations(selectedLocalization)
+        }
+    }
+
+    @objc private func liveConfigChanged() {
+        applyConfig()
+        let themeName = themeSegment.titleForSegment(at: themeSegment.selectedSegmentIndex) ?? ""
+        let langName = langSegment.titleForSegment(at: langSegment.selectedSegmentIndex) ?? ""
+        statusLabel.text = "Updated live -> Theme: \(themeName), Language: \(langName) (logs & WebViews preserved)."
     }
 
     @objc private func applyAndOpenSheet() {
@@ -371,8 +385,6 @@ class ConfigurationDemoViewController: UIViewController {
         statusLabel.text = "Applied theme & localization. Presenting embedded panel..."
         WebViewInspectorPanelViewController.presentSheet(
             from: self,
-            theme: selectedTheme,
-            localizations: selectedLocalization,
             initialTab: .console
         )
     }
@@ -383,7 +395,7 @@ class ConfigurationDemoViewController: UIViewController {
             WebViewInspector.hideFloatingButton()
             statusLabel.text = "Floating button hidden."
         } else {
-            WebViewInspector.showFloatingButton(theme: selectedTheme, initialAlignment: .bottomRight)
+            WebViewInspector.showFloatingButton(initialAlignment: .bottomRight)
             statusLabel.text = "Floating button shown at bottom-right."
         }
     }
@@ -637,5 +649,199 @@ class PerformanceTestingDemoViewController: UIViewController {
 
     @objc private func openInspector() {
         WebViewInspector.show()
+    }
+}
+
+// MARK: - Element Inspector Lab Demo (ElementInspectorDemoViewController)
+
+class ElementInspectorDemoViewController: UIViewController {
+
+    private var webView: WKWebView!
+    private let webViewId = "elements_lab"
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Element Inspector Lab"
+        view.backgroundColor = .systemBackground
+
+        if !WebViewInspector.isInitialized {
+            WebViewInspector.initializeDevelopment()
+        }
+
+        let pickItem = UIBarButtonItem(
+            image: UIImage(systemName: "scope"),
+            style: .plain,
+            target: self,
+            action: #selector(startPickerTapped)
+        )
+        let toggleItem = UIBarButtonItem(
+            image: UIImage(systemName: "ladybug"),
+            style: .plain,
+            target: self,
+            action: #selector(toggleInspectorTapped)
+        )
+        navigationItem.rightBarButtonItems = [toggleItem, pickItem]
+
+        let config = WKWebViewConfiguration()
+        WebViewInspector.prepare(config, webViewId: webViewId)
+        webView = WKWebView(frame: .zero, configuration: config)
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(webView)
+
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+
+        webView.registerInspector(id: webViewId, url: "https://elements-demo.local/")
+        loadLabHTML()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if isMovingFromParent {
+            Task {
+                await WebViewInspector.stopElementPicker(clearHighlight: true)
+            }
+            webView.unregisterInspector()
+        }
+    }
+
+    @objc private func startPickerTapped() {
+        WebViewInspector.show()
+        Task {
+            await WebViewInspector.startElementPicker(webViewId: webViewId)
+        }
+    }
+
+    @objc private func toggleInspectorTapped() {
+        WebViewInspector.toggle()
+    }
+
+    private func loadLabHTML() {
+        let html = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <style>
+            * { box-sizing: border-box; }
+            body {
+              margin: 0;
+              padding: 18px;
+              font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+              background: #F8FAFC;
+              color: #0F172A;
+            }
+            .hero-card {
+              background: #FFFFFF;
+              border: 1px solid #E2E8F0;
+              border-radius: 14px;
+              padding: 18px;
+              margin-bottom: 16px;
+              box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+            }
+            .badge {
+              display: inline-block;
+              padding: 4px 10px;
+              border-radius: 999px;
+              background: #DBEAFE;
+              color: #1D4ED8;
+              font-size: 12px;
+              font-weight: 700;
+              margin-bottom: 8px;
+            }
+            .action-row {
+              display: flex;
+              gap: 10px;
+              margin-top: 14px;
+            }
+            .btn {
+              padding: 10px 16px;
+              border-radius: 8px;
+              border: none;
+              font-size: 14px;
+              font-weight: 600;
+              cursor: pointer;
+            }
+            .btn-primary {
+              background: #2563EB;
+              color: #FFFFFF;
+            }
+            .btn-secondary {
+              background: #E2E8F0;
+              color: #1E293B;
+            }
+            .metrics-grid {
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+              gap: 12px;
+              margin-bottom: 16px;
+            }
+            .metric-card {
+              background: #FFFFFF;
+              border: 1px solid #E2E8F0;
+              border-radius: 12px;
+              padding: 14px;
+            }
+            .metric-label { font-size: 12px; color: #64748B; }
+            .metric-value { font-size: 22px; font-weight: 700; margin-top: 4px; }
+          </style>
+        </head>
+        <body>
+          <section id="hero" class="hero-card">
+            <span class="badge">v2.0.0 Element Lab</span>
+            <h2 id="hero-title" style="margin: 4px 0 6px;">Interactive DOM Inspector</h2>
+            <p id="hero-desc" style="margin: 0; color: #475569; font-size: 14px;">
+              Tap the target icon above or "Pick Element" in the Elements tab to inspect Box Model, Shadow DOM, and edit live DOM nodes.
+            </p>
+            <div class="action-row">
+              <button id="buy-btn" class="btn btn-primary" data-action="purchase">Primary Button</button>
+              <button id="reset-btn" class="btn btn-secondary">Secondary</button>
+            </div>
+          </section>
+
+          <div class="metrics-grid">
+            <div id="metric-latency" class="metric-card">
+              <div class="metric-label">Latency</div>
+              <div class="metric-value" style="color: #16A34A;">42 ms</div>
+            </div>
+            <div id="metric-status" class="metric-card">
+              <div class="metric-label">Status</div>
+              <div class="metric-value" style="color: #2563EB;">Healthy</div>
+            </div>
+          </div>
+
+          <shadow-demo-card id="shadow-host"></shadow-demo-card>
+
+          <script>
+            class ShadowDemoCard extends HTMLElement {
+              constructor() {
+                super();
+                const root = this.attachShadow({ mode: 'open' });
+                root.innerHTML = `
+                  <div id="shadow-inner" style="background:#FFFFFF;border:1px dashed #6366F1;border-radius:12px;padding:14px;">
+                    <strong id="shadow-title" style="color:#4F46E5;display:block;margin-bottom:4px;">Open Shadow DOM Component</strong>
+                    <span id="shadow-text" style="font-size:13px;color:#475569;">Pick elements inside this shadow root and test Delete + Undo!</span>
+                  </div>
+                `;
+              }
+            }
+            customElements.define('shadow-demo-card', ShadowDemoCard);
+
+            document.getElementById('buy-btn').addEventListener('click', function() {
+              console.log('Primary button clicked');
+            });
+            document.getElementById('reset-btn').addEventListener('click', function() {
+              location.reload();
+            });
+          </script>
+        </body>
+        </html>
+        """
+        webView.loadHTMLString(html, baseURL: URL(string: "https://elements-demo.local/"))
     }
 }

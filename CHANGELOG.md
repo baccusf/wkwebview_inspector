@@ -5,6 +5,32 @@ All notable changes to the WebView Inspector library will be documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-22
+
+### ✨ Major Features — Interactive Element Inspector, Live DOM Editing & Reactive Config
+
+- **Interactive HTML Element Inspector (`Elements` 5th Tab + Pick Mode)**:
+  - Added `WebViewInspectorTab.elements`, `WebViewInspectorElementInfo` (`BoxModel`, `NodeSummary`, `ElementDirection`), `WebViewInspectorElementService`, `WebViewInspectorElementsTabView`, `WebViewInspectorBoxModelView`, and `WebViewInspectorPickBannerView`.
+  - Tap the header target button (`scope`) or `Pick Element` (or call `WebViewInspector.startElementPicker()`) to collapse the floating overlay into a non-blocking top `PickBanner`, touch/drag across the `WKWebView` for live Chrome DevTools-style Box Model highlights (Margin/Border/Padding/Content + `tag#id.class W × H` tooltip), and release to select while suppressing trailing clicks.
+  - CSP-safe inline `element.style.*` overlay (zero `<style>` tag injection), recursive Open Shadow DOM hit-testing (`shadowRoot.elementFromPoint`), two-finger scroll/zoom pass-through while picking, parent/sibling/child DOM traversal, filterable Computed Styles, Attributes, `outerHTML` preview, CSS Selector / XPath copy, and automatic `window.$0` / `$1` Console integration (`Use $0 in Console`).
+- **Mobile-Friendly Live DOM Editing**:
+  - Non-destructive **Hide / Show** (`display: none !important` preserving original inline `display`), **Delete + 1-Level Undo** (Shadow DOM-safe via `Node.isConnected`), **Duplicate** (`cloneNode(true)` stripping duplicate `id`), inline **Edit Text** (with child-node replacement notice), **Attributes** add/edit/remove, **Inline CSS Styles** add/edit/remove, and **Insert Child HTML** (`<div>`, `<p>`, `<button>`, or custom snippets).
+- **Reactive Runtime Config Updates**:
+  - Added `WebViewInspectorConfig.copyWith(...)`, `configPublisher`, `WebViewInspector.updateConfig(_:)`, `WebViewInspector.setTheme(_:)`, and `WebViewInspector.setLocalizations(_:)` so mounted overlays, panels, sheets, and floating buttons update themes/localizations/log limits live without losing registered WebViews, logs, or selected DOM state.
+- **8-Language Localization & Example Lab**:
+  - Added Element Inspector & Live DOM Editing strings across all 8 language presets (`en`, `ko`, `ja`, `es`, `fr`, `de`, `zh`, `pt`).
+  - Added **Element Inspector Lab** (with an Open Shadow DOM custom component) and live `setTheme` / `setLocalizations` switching to the Example app.
+
+### 🧱 Architecture & Reliability Improvements
+
+- Modularized `WebViewInspectorImpl` into domain-specific extensions (`+Console`, `+Network`, `+Element`) and extracted reusable UI primitives into `UI/Common/WebViewInspectorSharedViews.swift`.
+- Hardened thread safety across `WebViewInspectorImpl` using `NSRecursiveLock` (`withStateLock`) while emitting Combine/Delegate notifications outside the lock.
+- Removed redundant legacy `DispatchQueue.main.async` overlay refresh dispatches in favor of pure Combine subscriptions.
+- Provided default implementations on `extension WebViewInspectorProtocol` for all v2.0.0 APIs so existing custom conformers and test mocks remain source-compatible.
+- Automatically clears stale `selectedElement` state when a registered WebView navigates to a different page URL (ignoring in-page `#fragment` changes).
+
+---
+
 ## [1.0.0] - 2026-12-22
 
 ### ✨ Major Features — Modern iOS WKWebView DevTools Suite
@@ -81,6 +107,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Draggable overlay interface with size modes
 - Zero external dependencies (Pure Swift + WebKit)
 
+[2.0.0]: https://github.com/baccusf/wkwebview_inspector/compare/1.0.0...2.0.0
 [1.0.0]: https://github.com/baccusf/wkwebview_inspector/compare/0.0.9...1.0.0
 [0.0.9]: https://github.com/baccusf/wkwebview_inspector/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/baccusf/wkwebview_inspector/releases/tag/v0.0.8

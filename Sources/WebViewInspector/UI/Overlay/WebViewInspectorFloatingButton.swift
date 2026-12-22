@@ -25,6 +25,7 @@ public final class WebViewInspectorFloatingButtonWindow: UIWindow {
     private let edgeMargin: CGFloat = 12.0
 
     private let inspector: WebViewInspectorProtocol
+    private let hasExplicitTheme: Bool
     private var theme: WebViewInspectorTheme
     private let onPressed: () -> Void
     private let initialAlignment: WebViewInspectorFloatingAlignment
@@ -46,6 +47,7 @@ public final class WebViewInspectorFloatingButtonWindow: UIWindow {
         onPressed: @escaping () -> Void = { WebViewInspector.toggle() }
     ) {
         self.inspector = inspector
+        self.hasExplicitTheme = (theme != nil)
         self.theme = theme ?? inspector.config.theme
         self.initialAlignment = initialAlignment
         self.onPressed = onPressed
@@ -144,6 +146,16 @@ public final class WebViewInspectorFloatingButtonWindow: UIWindow {
                 guard let self = self else { return }
                 self.networkErrors = logs.reduce(0) { $0 + ($1.isError ? 1 : 0) }
                 self.updateBadge()
+            }
+            .store(in: &cancellables)
+
+        inspector.configPublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] newConfig in
+                guard let self = self, !self.hasExplicitTheme else { return }
+                self.theme = newConfig.theme
+                self.applyTheme()
             }
             .store(in: &cancellables)
     }

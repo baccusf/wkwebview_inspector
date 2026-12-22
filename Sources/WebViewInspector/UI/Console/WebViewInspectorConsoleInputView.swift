@@ -124,6 +124,10 @@ final class WebViewInspectorConsoleInputView: UIView, UITextViewDelegate {
         applyTheme()
     }
 
+    func focusInput() {
+        textView.becomeFirstResponder()
+    }
+
     func dismissKeyboard() {
         textView.resignFirstResponder()
     }

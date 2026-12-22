@@ -2,21 +2,23 @@
 //  WebViewInspectorPanelView.swift
 //  WebViewInspector
 //
-//  Embeddable 4-tab DevTools panel (Console, Network, Storage, Info) with
-//  WebView selector and live error count badges. Can be embedded inside bottom
-//  sheets, debug screens, SwiftUI, or the floating overlay shell.
+//  Embeddable 5-tab DevTools panel (Console, Elements, Network, Storage, Info) with
+//  WebView selector, live error count badges, and reactive config/theme updates.
+//  Can be embedded inside bottom sheets, debug screens, SwiftUI, or the floating overlay shell.
 //
 
 #if canImport(UIKit)
 import Combine
 import UIKit
 
-/// Embeddable WebView Inspector DevTools panel (`Console`, `Network`, `Storage`, `Info`).
+/// Embeddable WebView Inspector DevTools panel (`Console`, `Elements`, `Network`, `Storage`, `Info`).
 public final class WebViewInspectorPanelView: UIView {
 
     // MARK: - Properties
 
     private let inspector: WebViewInspectorProtocol
+    private let hasExplicitTheme: Bool
+    private let hasExplicitLocalizations: Bool
     private var theme: WebViewInspectorTheme
     private var localizations: WebViewInspectorLocalizations
     public private(set) var activeTab: WebViewInspectorTab
@@ -25,6 +27,8 @@ public final class WebViewInspectorPanelView: UIView {
     private var cancellables: Set<AnyCancellable> = []
     private var consoleErrorCount: Int = 0
     private var networkErrorCount: Int = 0
+    private var currentActiveWebView: WebViewInspectorInstance?
+    private var currentSelectedElement: WebViewInspectorElementInfo?
 
     // Subviews
     private let rootStack = UIStackView()
@@ -35,6 +39,7 @@ public final class WebViewInspectorPanelView: UIView {
 
     private let bodyContainer = UIView()
     private let consoleTab: WebViewInspectorConsoleTabView
+    private let elementsTab: WebViewInspectorElementsTabView
     private let networkTab: WebViewInspectorNetworkTabView
     private let storageTab: WebViewInspectorStorageTabView
     private let infoTab: WebViewInspectorInfoTabView
@@ -48,6 +53,8 @@ public final class WebViewInspectorPanelView: UIView {
         initialTab: WebViewInspectorTab = .console
     ) {
         self.inspector = inspector
+        self.hasExplicitTheme = (theme != nil)
+        self.hasExplicitLocalizations = (localizations != nil)
         self.theme = theme ?? inspector.config.theme
         self.localizations = localizations ?? inspector.config.localizations
         self.activeTab = initialTab
@@ -61,6 +68,7 @@ public final class WebViewInspectorPanelView: UIView {
             theme: resolvedTheme,
             localizations: resolvedLoc
         )
+        self.elementsTab = WebViewInspectorElementsTabView(theme: resolvedTheme, localizations: resolvedLoc)
         self.networkTab = WebViewInspectorNetworkTabView(
             inspector: inspector,
             theme: resolvedTheme,
@@ -71,6 +79,7 @@ public final class WebViewInspectorPanelView: UIView {
 
         super.init(frame: .zero)
         setupViews()
+        bindElementTabActions()
         applyTheme()
         selectTab(initialTab, notify: false)
         subscribeToInspector()
@@ -112,7 +121,7 @@ public final class WebViewInspectorPanelView: UIView {
             self.inspector.updateWebViewUrl(id, url: url)
         }
 
-        for tabView in [consoleTab, networkTab, storageTab, infoTab] {
+        for tabView in [consoleTab, elementsTab, networkTab, storageTab, infoTab] {
             tabView.translatesAutoresizingMaskIntoConstraints = false
             bodyContainer.addSubview(tabView)
             NSLayoutConstraint.activate([
@@ -121,6 +130,76 @@ public final class WebViewInspectorPanelView: UIView {
                 tabView.trailingAnchor.constraint(equalTo: bodyContainer.trailingAnchor),
                 tabView.bottomAnchor.constraint(equalTo: bodyContainer.bottomAnchor)
             ])
+        }
+    }
+
+    private func bindElementTabActions() {
+        elementsTab.onStartPicker = { [weak self] in
+            guard let self = self else { return }
+            self.dismissPopups()
+            Task { [weak self] in
+                await self?.inspector.startElementPicker(webViewId: nil)
+            }
+        }
+        elementsTab.onClearHighlight = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.clearElementHighlight()
+            }
+        }
+        elementsTab.onNavigateNode = { [weak self] direction, childIndex in
+            Task { [weak self] in
+                await self?.inspector.selectRelativeElement(direction, childIndex: childIndex)
+            }
+        }
+        elementsTab.onUseInConsole = { [weak self] in
+            guard let self = self else { return }
+            self.selectTab(.console, notify: true)
+            self.consoleTab.prefillAndFocus(script: "$0")
+        }
+        elementsTab.onToggleVisibility = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.toggleSelectedElementVisibility()
+            }
+        }
+        elementsTab.onDeleteElement = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.deleteSelectedElement()
+            }
+        }
+        elementsTab.onUndoDelete = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.undoElementDelete()
+            }
+        }
+        elementsTab.onDuplicateElement = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.duplicateSelectedElement()
+            }
+        }
+        elementsTab.onSetText = { [weak self] text in
+            Task { [weak self] in
+                await self?.inspector.setSelectedElementText(text)
+            }
+        }
+        elementsTab.onSetAttribute = { [weak self] name, value in
+            Task { [weak self] in
+                await self?.inspector.setSelectedElementAttribute(name: name, value: value)
+            }
+        }
+        elementsTab.onRemoveAttribute = { [weak self] name in
+            Task { [weak self] in
+                await self?.inspector.removeSelectedElementAttribute(name: name)
+            }
+        }
+        elementsTab.onSetStyle = { [weak self] prop, val in
+            Task { [weak self] in
+                await self?.inspector.setSelectedElementStyle(property: prop, value: val)
+            }
+        }
+        elementsTab.onInsertChildHtml = { [weak self] html in
+            Task { [weak self] in
+                await self?.inspector.insertChildHtmlIntoSelectedElement(html)
+            }
         }
     }
 
@@ -159,8 +238,10 @@ public final class WebViewInspectorPanelView: UIView {
             let btn = UIButton(type: .system)
             btn.layer.cornerRadius = 5
             btn.layer.borderWidth = 0.8
-            btn.titleLabel?.font = .systemFont(ofSize: 10, weight: .semibold)
+            btn.titleLabel?.font = .systemFont(ofSize: 9.0, weight: .semibold)
             btn.titleLabel?.lineBreakMode = .byTruncatingTail
+            btn.titleLabel?.adjustsFontSizeToFitWidth = true
+            btn.titleLabel?.minimumScaleFactor = 0.8
             btn.addAction(UIAction { [weak self] _ in
                 self?.selectTab(tab, notify: true)
             }, for: .touchUpInside)
@@ -172,6 +253,17 @@ public final class WebViewInspectorPanelView: UIView {
     // MARK: - Subscriptions
 
     private func subscribeToInspector() {
+        inspector.configPublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] newConfig in
+                guard let self = self else { return }
+                let resolvedTheme = self.hasExplicitTheme ? self.theme : newConfig.theme
+                let resolvedLoc = self.hasExplicitLocalizations ? self.localizations : newConfig.localizations
+                self.updateStyle(theme: resolvedTheme, localizations: resolvedLoc)
+            }
+            .store(in: &cancellables)
+
         inspector.consoleLogsPublisher
             .receive(on: DispatchQueue.main)
             .sink { [weak self] logs in
@@ -226,6 +318,18 @@ public final class WebViewInspectorPanelView: UIView {
                 self.syncActiveWebViewToTabs(webViews)
             }
             .store(in: &cancellables)
+
+        inspector.selectedElementPublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] element in
+                guard let self = self else { return }
+                self.currentSelectedElement = element
+                self.elementsTab.update(activeWebView: self.currentActiveWebView, selectedElement: element)
+                if element != nil && self.activeTab != .elements {
+                    self.selectTab(.elements, notify: true)
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private func syncInitialState() {
@@ -241,6 +345,7 @@ public final class WebViewInspectorPanelView: UIView {
             isAutoStartEnabled: inspector.isNetworkAutoStartEnabled
         )
 
+        currentSelectedElement = inspector.selectedElement
         let webViews = inspector.getRegisteredWebViews()
         selectorView.update(webViews: webViews)
         syncActiveWebViewToTabs(webViews)
@@ -249,6 +354,8 @@ public final class WebViewInspectorPanelView: UIView {
 
     private func syncActiveWebViewToTabs(_ webViews: [WebViewInspectorInstance]) {
         let active = webViews.first(where: { $0.isActive }) ?? webViews.first
+        currentActiveWebView = active
+        elementsTab.update(activeWebView: active, selectedElement: currentSelectedElement)
         storageTab.setActiveWebView(active)
         infoTab.setActiveWebView(active)
         networkTab.update(
@@ -262,8 +369,10 @@ public final class WebViewInspectorPanelView: UIView {
 
     public func selectTab(_ tab: WebViewInspectorTab, notify: Bool = true) {
         consoleTab.dismissPopups()
+        elementsTab.dismissKeyboard()
         activeTab = tab
         consoleTab.isHidden = (tab != .console)
+        elementsTab.isHidden = (tab != .elements)
         networkTab.isHidden = (tab != .network)
         storageTab.isHidden = (tab != .storage)
         infoTab.isHidden = (tab != .info)
@@ -286,6 +395,7 @@ public final class WebViewInspectorPanelView: UIView {
         applyTheme()
         selectorView.updateStyle(theme: theme, localizations: localizations)
         consoleTab.updateStyle(theme: theme, localizations: localizations)
+        elementsTab.updateStyle(theme: theme, localizations: localizations)
         networkTab.updateStyle(theme: theme, localizations: localizations)
         storageTab.updateStyle(theme: theme, localizations: localizations)
         infoTab.updateStyle(theme: theme, localizations: localizations)
@@ -294,6 +404,7 @@ public final class WebViewInspectorPanelView: UIView {
 
     public func dismissPopups() {
         consoleTab.dismissPopups()
+        elementsTab.dismissKeyboard()
         endEditing(true)
     }
 
@@ -308,6 +419,7 @@ public final class WebViewInspectorPanelView: UIView {
     private func updateTabBarAppearance() {
         let items: [(WebViewInspectorTab, String, Int)] = [
             (.console, localizations.tabConsole, consoleErrorCount),
+            (.elements, localizations.tabElements, 0),
             (.network, localizations.tabNetwork, networkErrorCount),
             (.storage, localizations.tabStorage, 0),
             (.info, localizations.tabInfo, 0)

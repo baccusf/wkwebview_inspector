@@ -12,6 +12,7 @@ import UIKit
 /// to this header so vertical list scrolling inside tabs never contends with window drag.
 final class WebViewInspectorHeaderView: UIView {
 
+    var onInspectElementTapped: (() -> Void)?
     var onMinimalTapped: (() -> Void)?
     var onMediumTapped: (() -> Void)?
     var onMaximizeTapped: (() -> Void)?
@@ -20,9 +21,12 @@ final class WebViewInspectorHeaderView: UIView {
     private var theme: WebViewInspectorTheme
     private var localizations: WebViewInspectorLocalizations
     private var currentSizeMode: WebViewInspectorSizeMode = .medium
+    private var isElementPickerActive: Bool = false
+    private var isInspectElementEnabled: Bool = false
 
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
+    private let inspectElementButton = UIButton(type: .system)
     private let minimizeButton = UIButton(type: .system)
     private let mediumButton = UIButton(type: .system)
     private let maximizeButton = UIButton(type: .system)
@@ -53,6 +57,7 @@ final class WebViewInspectorHeaderView: UIView {
         titleLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        configureControlButton(inspectElementButton, symbol: "scope", action: #selector(inspectElementAction))
         configureControlButton(minimizeButton, symbol: "minus", action: #selector(minimalAction))
         configureControlButton(mediumButton, symbol: "rectangle", action: #selector(mediumAction))
         configureControlButton(maximizeButton, symbol: "arrow.up.left.and.arrow.down.right", action: #selector(maximizeAction))
@@ -62,7 +67,7 @@ final class WebViewInspectorHeaderView: UIView {
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
         let row = UIStackView(arrangedSubviews: [
-            iconView, titleLabel, spacer, minimizeButton, mediumButton, maximizeButton, closeButton
+            iconView, titleLabel, spacer, inspectElementButton, minimizeButton, mediumButton, maximizeButton, closeButton
         ])
         row.axis = .horizontal
         row.spacing = 6
@@ -104,6 +109,15 @@ final class WebViewInspectorHeaderView: UIView {
         self.localizations = localizations
         applyTheme()
         updateSizeMode(currentSizeMode)
+        updateInspectElementState(enabled: isInspectElementEnabled, isActive: isElementPickerActive)
+    }
+
+    func updateInspectElementState(enabled: Bool, isActive: Bool) {
+        isInspectElementEnabled = enabled
+        isElementPickerActive = isActive
+        inspectElementButton.isEnabled = enabled
+        inspectElementButton.alpha = enabled ? 1.0 : 0.4
+        applyControlHighlight(inspectElementButton, active: isActive)
     }
 
     func updateSizeMode(_ mode: WebViewInspectorSizeMode) {
@@ -125,6 +139,7 @@ final class WebViewInspectorHeaderView: UIView {
         titleLabel.textColor = theme.textPrimary
         separatorView.backgroundColor = theme.border
 
+        inspectElementButton.accessibilityLabel = localizations.inspectElementTooltip
         minimizeButton.accessibilityLabel = localizations.minimizeTooltip
         mediumButton.accessibilityLabel = localizations.mediumTooltip
         maximizeButton.accessibilityLabel = localizations.maximizeTooltip
@@ -133,6 +148,7 @@ final class WebViewInspectorHeaderView: UIView {
         closeButton.tintColor = theme.errorColor
     }
 
+    @objc private func inspectElementAction() { onInspectElementTapped?() }
     @objc private func minimalAction() { onMinimalTapped?() }
     @objc private func mediumAction() { onMediumTapped?() }
     @objc private func maximizeAction() { onMaximizeTapped?() }

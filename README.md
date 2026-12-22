@@ -4,7 +4,7 @@
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
-[![Version](https://img.shields.io/badge/Version-1.0.0-blue.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
+[![Version](https://img.shields.io/badge/Version-2.0.0-blue.svg)](https://github.com/baccusf/wkwebview_inspector/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Built with Claude](https://img.shields.io/badge/Built%20with-Claude-5A67D8.svg)](https://claude.ai)
 [![Built with Codex](https://img.shields.io/badge/Built%20with-Codex-10a37f.svg)](https://openai.com/codex)
@@ -15,7 +15,7 @@
 
 ### 🎯 Modern In-App DevTools Suite for iOS `WKWebView`
 
-**WebView Inspector** is a zero-dependency Swift/UIKit (+ SwiftUI) DevTools suite for debugging iOS `WKWebView` instances directly inside your app. It brings a **4-tab DevTools interface** (`Console`, `Network`, `Storage`, `Info`), collapsible JSON Tree viewer, start-time & opt-in network monitoring with POSIX cURL export, `WKHTTPCookieStore` (`HttpOnly`) inspection, 8-language localization, and dark/light/system themes into either a draggable floating overlay or an embeddable panel.
+**WebView Inspector** is a zero-dependency Swift/UIKit (+ SwiftUI) DevTools suite for debugging iOS `WKWebView` instances directly inside your app. It brings a **5-tab DevTools interface** (`Console`, `Elements`, `Network`, `Storage`, `Info`), interactive DOM Element Picker with Box Model & live DOM editing, collapsible JSON Tree viewer, start-time & opt-in network monitoring with POSIX cURL export, `WKHTTPCookieStore` (`HttpOnly`) inspection, reactive runtime theme/locale switching, 8-language localization, and dark/light/system themes into either a draggable floating overlay or an embeddable panel.
 
 ---
 
@@ -30,6 +30,12 @@
   - Supports expressions, object literals (`{ a: 1 }`), multi-statement scripts, and top-level `return`.
   - Safe serialization for DOM elements (`querySelector`, `querySelectorAll`, `classList`), functions, and circular objects (`WeakSet`), with helpful error diagnostics.
 - **15 Pre-loaded Script Snippets**: Usage-frequency sorted script history with configurable `maxScriptHistoryCount`.
+
+### 🎯 **Interactive Element Inspector & Live DOM Editing (`Elements` Tab)**
+- **Touch & Drag Element Picker**: Tap the header target button or `Pick Element` (`WebViewInspector.startElementPicker()`) to collapse the overlay into a compact top `PickBanner`, touch/drag across the `WKWebView` for live Chrome DevTools-style Box Model highlights (Margin/Border/Padding/Content + `tag#id.class W × H` tooltip), and release to select while blocking trailing clicks. Two-finger scrolling/zooming remains active while picking.
+- **CSP-Safe & Open Shadow DOM Ready**: Uses 100% inline `element.style.*` overlays (no `<style>` injection) and recursive `shadowRoot.elementFromPoint` hit-testing.
+- **DOM Inspection & `$0` Console Integration**: Parent/sibling/child DOM traversal chips, visual Box Model diagram, filterable Computed Styles, Attributes, `outerHTML` preview, CSS Selector / XPath copy, and one-tap **Use `$0` in Console** (`window.$0` / `$1`).
+- **Mobile-Friendly Live DOM Editing**: Non-destructive **Hide / Show**, **Delete + 1-Level Undo** (Shadow DOM-safe via `isConnected`), **Duplicate**, inline **Edit Text**, **Attributes** add/edit/remove, **Inline CSS Styles** editing, and **Insert Child HTML** snippets (`<div>`, `<p>`, `<button>`, or custom HTML).
 
 ### 🌐 **Network Monitor (`fetch` / `XHR`) — Opt-in & Start-Time Capture**
 - **Capture From WebView Start (Even Before Overlay Opens)**:
@@ -54,8 +60,9 @@
 - **Embeddable Panel**: Present as an iOS 15+ resizable sheet (`WebViewInspectorPanelViewController.presentSheet(from:)`), embed in UIKit (`WebViewInspectorPanelView`), or embed directly in SwiftUI (`WebViewInspectorPanel`).
 - **Smooth Scroll Performance**: Window pan gestures are bound strictly to the header bar and minimal pill, eliminating gesture conflicts with internal `UITableView` scrolling.
 
-### 🎨 **Themes & 8-Language Localization**
+### 🎨 **Themes, Reactive Config & 8-Language Localization**
 - Built-in `.dark` (default slate DevTools), `.light`, and iOS-native `.system` dynamic themes with `copyWith(...)`.
+- **Reactive Runtime Config Updates**: Switch theme, language, or log limits live via `WebViewInspector.setTheme(_:)`, `WebViewInspector.setLocalizations(_:)`, or `WebViewInspector.updateConfig(_:)` without losing registered WebViews, logs, or selected DOM state.
 - 8 complete language presets: English (`en`), Korean (`ko`), Japanese (`ja`), Spanish (`es`), French (`fr`), German (`de`), Chinese Simplified (`zh`), Portuguese (`pt`), plus BCP-47 lookup (`byLanguageCode`) and `.current` system locale detection.
 
 ---
@@ -65,13 +72,13 @@
 <table>
   <tr>
     <td align="center"><img src="screenshots/ios_console_dark.png" width="210" alt="Console Tab (Dark)"><br><sub><b>Console (Dark)</b><br>JSON Tree · Filters · Floating Button</sub></td>
+    <td align="center"><img src="screenshots/ios_elements_dark.png" width="210" alt="Elements Tab (Dark)"><br><sub><b>Elements (v2.0)</b><br>Pick DOM · Box Model · Live Editing</sub></td>
     <td align="center"><img src="screenshots/ios_network_dark.png" width="210" alt="Network Tab"><br><sub><b>Network</b><br>Live / Stop / Auto-start · SLOW · cURL</sub></td>
-    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>Storage &amp; Cookies</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>Storage &amp; Cookies</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
     <td align="center"><img src="screenshots/ios_info_dark.png" width="210" alt="Info Tab"><br><sub><b>Navigation &amp; Page Info</b><br>URL Bar · Viewport / DOM / Load Time</sub></td>
     <td align="center"><img src="screenshots/ios_console_light.png" width="210" alt="Light Theme"><br><sub><b>Light Theme</b><br>High-contrast Light / System Theme</sub></td>
-    <td></td>
   </tr>
 </table>
 
@@ -85,18 +92,18 @@ Add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "1.0.0")
+    .package(url: "https://github.com/baccusf/wkwebview_inspector.git", from: "2.0.0")
 ]
 ```
 
-Or in Xcode: **File → Add Package Dependencies…** → `https://github.com/baccusf/wkwebview_inspector.git` (`1.0.0`+)
+Or in Xcode: **File → Add Package Dependencies…** → `https://github.com/baccusf/wkwebview_inspector.git` (`2.0.0`+)
 
 ### CocoaPods
 
 Add to your `Podfile`:
 
 ```ruby
-pod 'WebViewInspector', '~> 1.0.0'
+pod 'WebViewInspector', '~> 2.0.0'
 ```
 
 ```bash
@@ -223,6 +230,25 @@ Task {
 WebViewInspector.executeScript("const links = document.querySelectorAll('a'); return { count: links.length };") { result, error in
     print(result ?? error?.localizedDescription ?? "")
 }
+```
+
+### 5. Element Inspector, Live DOM Editing & Reactive Config Updates
+
+```swift
+// Start / stop interactive DOM element picking programmatically
+await WebViewInspector.startElementPicker()
+await WebViewInspector.stopElementPicker(clearHighlight: true)
+
+// Mutate the currently selected element (window.$0)
+await WebViewInspector.toggleSelectedElementVisibility()
+await WebViewInspector.setSelectedElementStyle(property: "border", value: "2px solid #3B82F6")
+await WebViewInspector.deleteSelectedElement()
+await WebViewInspector.undoElementDelete()
+
+// Switch theme or language at runtime without losing registered WebViews or logs
+WebViewInspector.setTheme(.light)
+WebViewInspector.setLocalizations(.korean)
+WebViewInspector.updateConfig(WebViewInspector.instance.config.copyWith(maxConsoleLogCount: 300))
 ```
 
 ---
