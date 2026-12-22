@@ -141,6 +141,12 @@ final class WebViewInspectorConsoleTabView: UIView {
         }
     }
 
+    func prefillAndFocus(script: String) {
+        inputViewBar.text = script
+        hideHistory()
+        inputViewBar.focusInput()
+    }
+
     func dismissPopups() {
         inputViewBar.dismissKeyboard()
         hideHistory()

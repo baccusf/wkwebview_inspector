@@ -89,6 +89,27 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
     public let autoStartLabel: String
     public let autoStartTooltip: String
     public let parseLargeJsonLabel: String
+    public let tabElements: String
+    public let inspectElementTooltip: String
+    public let pickElement: String
+    public let pickElementBannerText: String
+    public let clearHighlightTooltip: String
+    public let noElementSelected: String
+    public let boxModelTitle: String
+    public let attributesTitle: String
+    public let computedStylesTitle: String
+    public let styleSearchPlaceholder: String
+    public let parentNodeLabel: String
+    public let childrenNodesLabel: String
+    public let useInConsoleLabel: String
+    public let hideElement: String
+    public let showElement: String
+    public let duplicateElement: String
+    public let deleteElement: String
+    public let undoDelete: String
+    public let editText: String
+    public let addChildHtml: String
+    public let editTextReplacesChildrenNote: String
 
     public init(
         activeWebView: String,
@@ -170,7 +191,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: String = "Stop",
         autoStartLabel: String = "Auto-start",
         autoStartTooltip: String = "Auto-start network monitoring on new WebViews & navigation",
-        parseLargeJsonLabel: String = "Parse JSON"
+        parseLargeJsonLabel: String = "Parse JSON",
+        tabElements: String = "Elements",
+        inspectElementTooltip: String = "Inspect element",
+        pickElement: String = "Pick Element",
+        pickElementBannerText: String = "Touch & drag on the page to inspect an element",
+        clearHighlightTooltip: String = "Clear highlight",
+        noElementSelected: String = "Tap \"Pick Element\" to inspect any HTML element on the page.",
+        boxModelTitle: String = "Box Model",
+        attributesTitle: String = "Attributes",
+        computedStylesTitle: String = "Computed Styles",
+        styleSearchPlaceholder: String = "Filter styles...",
+        parentNodeLabel: String = "Parent",
+        childrenNodesLabel: String = "Children",
+        useInConsoleLabel: String = "Use $0 in Console",
+        hideElement: String = "Hide",
+        showElement: String = "Show",
+        duplicateElement: String = "Duplicate",
+        deleteElement: String = "Delete",
+        undoDelete: String = "Undo",
+        editText: String = "Edit Text",
+        addChildHtml: String = "+ HTML",
+        editTextReplacesChildrenNote: String = "Note: replaces child nodes"
     ) {
         self.activeWebView = activeWebView
         self.javascriptPlaceholder = javascriptPlaceholder
@@ -252,6 +294,27 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         self.autoStartLabel = autoStartLabel
         self.autoStartTooltip = autoStartTooltip
         self.parseLargeJsonLabel = parseLargeJsonLabel
+        self.tabElements = tabElements
+        self.inspectElementTooltip = inspectElementTooltip
+        self.pickElement = pickElement
+        self.pickElementBannerText = pickElementBannerText
+        self.clearHighlightTooltip = clearHighlightTooltip
+        self.noElementSelected = noElementSelected
+        self.boxModelTitle = boxModelTitle
+        self.attributesTitle = attributesTitle
+        self.computedStylesTitle = computedStylesTitle
+        self.styleSearchPlaceholder = styleSearchPlaceholder
+        self.parentNodeLabel = parentNodeLabel
+        self.childrenNodesLabel = childrenNodesLabel
+        self.useInConsoleLabel = useInConsoleLabel
+        self.hideElement = hideElement
+        self.showElement = showElement
+        self.duplicateElement = duplicateElement
+        self.deleteElement = deleteElement
+        self.undoDelete = undoDelete
+        self.editText = editText
+        self.addChildHtml = addChildHtml
+        self.editTextReplacesChildrenNote = editTextReplacesChildrenNote
     }
 
     /// Format usage count for display in history list.
@@ -397,7 +460,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "정지",
         autoStartLabel: "자동 시작",
         autoStartTooltip: "새 웹뷰 및 페이지 이동 시 네트워크 모니터링 자동 시작",
-        parseLargeJsonLabel: "JSON 펼치기"
+        parseLargeJsonLabel: "JSON 펼치기",
+        tabElements: "요소",
+        inspectElementTooltip: "요소 검사",
+        pickElement: "요소 선택",
+        pickElementBannerText: "페이지를 터치·드래그하여 요소를 선택하세요",
+        clearHighlightTooltip: "하이라이트 지우기",
+        noElementSelected: "\"요소 선택\"을 눌러 페이지의 HTML 요소를 검사하세요.",
+        boxModelTitle: "박스 모델",
+        attributesTitle: "속성",
+        computedStylesTitle: "계산된 스타일",
+        styleSearchPlaceholder: "스타일 검색...",
+        parentNodeLabel: "부모",
+        childrenNodesLabel: "자식",
+        useInConsoleLabel: "콘솔에서 $0 사용",
+        hideElement: "숨기기",
+        showElement: "보이기",
+        duplicateElement: "복제",
+        deleteElement: "삭제",
+        undoDelete: "되돌리기",
+        editText: "텍스트 편집",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "참고: 자식 노드가 텍스트로 대체됩니다"
     )
 
     public static let japanese = WebViewInspectorLocalizations(
@@ -480,7 +564,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "停止",
         autoStartLabel: "自動開始",
         autoStartTooltip: "新しいWebViewやページ遷移時にネットワーク監視を自動開始",
-        parseLargeJsonLabel: "JSONを展開"
+        parseLargeJsonLabel: "JSONを展開",
+        tabElements: "要素",
+        inspectElementTooltip: "要素を検査",
+        pickElement: "要素を選択",
+        pickElementBannerText: "ページをタッチ・ドラッグして要素を選択",
+        clearHighlightTooltip: "ハイライトを消去",
+        noElementSelected: "「要素を選択」をタップしてHTML要素を検査します。",
+        boxModelTitle: "ボックスモデル",
+        attributesTitle: "属性",
+        computedStylesTitle: "計算済みスタイル",
+        styleSearchPlaceholder: "スタイルを検索...",
+        parentNodeLabel: "親",
+        childrenNodesLabel: "子",
+        useInConsoleLabel: "コンソールで $0 を使う",
+        hideElement: "非表示",
+        showElement: "表示",
+        duplicateElement: "複製",
+        deleteElement: "削除",
+        undoDelete: "元に戻す",
+        editText: "テキスト編集",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "注意: 子ノードが置換されます"
     )
 
     public static let spanish = WebViewInspectorLocalizations(
@@ -563,7 +668,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "Detener",
         autoStartLabel: "Auto-inicio",
         autoStartTooltip: "Iniciar monitoreo automáticamente en nuevas WebViews y navegaciones",
-        parseLargeJsonLabel: "Analizar JSON"
+        parseLargeJsonLabel: "Analizar JSON",
+        tabElements: "Elementos",
+        inspectElementTooltip: "Inspeccionar elemento",
+        pickElement: "Elegir elemento",
+        pickElementBannerText: "Toca y arrastra en la página para inspeccionar",
+        clearHighlightTooltip: "Quitar resaltado",
+        noElementSelected: "Toca \"Elegir elemento\" para inspeccionar un elemento HTML.",
+        boxModelTitle: "Modelo de caja",
+        attributesTitle: "Atributos",
+        computedStylesTitle: "Estilos calculados",
+        styleSearchPlaceholder: "Filtrar estilos...",
+        parentNodeLabel: "Padre",
+        childrenNodesLabel: "Hijos",
+        useInConsoleLabel: "Usar $0 en consola",
+        hideElement: "Ocultar",
+        showElement: "Mostrar",
+        duplicateElement: "Duplicar",
+        deleteElement: "Eliminar",
+        undoDelete: "Deshacer",
+        editText: "Editar texto",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "Nota: reemplaza los nodos hijos"
     )
 
     public static let french = WebViewInspectorLocalizations(
@@ -646,7 +772,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "Arrêter",
         autoStartLabel: "Auto",
         autoStartTooltip: "Démarrer automatiquement la surveillance sur les nouvelles WebViews",
-        parseLargeJsonLabel: "Analyser JSON"
+        parseLargeJsonLabel: "Analyser JSON",
+        tabElements: "Éléments",
+        inspectElementTooltip: "Inspecter un élément",
+        pickElement: "Sélectionner",
+        pickElementBannerText: "Touchez et glissez sur la page pour inspecter",
+        clearHighlightTooltip: "Effacer le surlignage",
+        noElementSelected: "Touchez « Sélectionner » pour inspecter un élément HTML.",
+        boxModelTitle: "Modèle de boîte",
+        attributesTitle: "Attributs",
+        computedStylesTitle: "Styles calculés",
+        styleSearchPlaceholder: "Filtrer les styles...",
+        parentNodeLabel: "Parent",
+        childrenNodesLabel: "Enfants",
+        useInConsoleLabel: "Utiliser $0 en console",
+        hideElement: "Masquer",
+        showElement: "Afficher",
+        duplicateElement: "Dupliquer",
+        deleteElement: "Supprimer",
+        undoDelete: "Annuler",
+        editText: "Texte",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "Note : remplace les nœuds enfants"
     )
 
     public static let german = WebViewInspectorLocalizations(
@@ -729,7 +876,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "Stoppen",
         autoStartLabel: "Auto-Start",
         autoStartTooltip: "Netzwerküberwachung bei neuen WebViews & Navigation automatisch starten",
-        parseLargeJsonLabel: "JSON parsen"
+        parseLargeJsonLabel: "JSON parsen",
+        tabElements: "Elemente",
+        inspectElementTooltip: "Element untersuchen",
+        pickElement: "Auswählen",
+        pickElementBannerText: "Auf der Seite tippen & ziehen zum Untersuchen",
+        clearHighlightTooltip: "Markierung entfernen",
+        noElementSelected: "Tippe auf „Auswählen“, um ein HTML-Element zu untersuchen.",
+        boxModelTitle: "Box-Modell",
+        attributesTitle: "Attribute",
+        computedStylesTitle: "Berechnete Stile",
+        styleSearchPlaceholder: "Stile filtern...",
+        parentNodeLabel: "Eltern",
+        childrenNodesLabel: "Kinder",
+        useInConsoleLabel: "$0 in Konsole nutzen",
+        hideElement: "Ausblenden",
+        showElement: "Einblenden",
+        duplicateElement: "Duplizieren",
+        deleteElement: "Löschen",
+        undoDelete: "Rückgängig",
+        editText: "Text",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "Hinweis: ersetzt Kindknoten"
     )
 
     public static let chineseSimplified = WebViewInspectorLocalizations(
@@ -812,7 +980,28 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "停止",
         autoStartLabel: "自动开启",
         autoStartTooltip: "新建 WebView 和页面跳转时自动开启网络监控",
-        parseLargeJsonLabel: "解析 JSON"
+        parseLargeJsonLabel: "解析 JSON",
+        tabElements: "元素",
+        inspectElementTooltip: "检查元素",
+        pickElement: "选取元素",
+        pickElementBannerText: "在页面上触摸并拖动以检查元素",
+        clearHighlightTooltip: "清除高亮",
+        noElementSelected: "点击「选取元素」以检查页面上的任意 HTML 元素。",
+        boxModelTitle: "盒模型",
+        attributesTitle: "属性",
+        computedStylesTitle: "计算样式",
+        styleSearchPlaceholder: "筛选样式...",
+        parentNodeLabel: "父节点",
+        childrenNodesLabel: "子节点",
+        useInConsoleLabel: "在控制台使用 $0",
+        hideElement: "隐藏",
+        showElement: "显示",
+        duplicateElement: "复制",
+        deleteElement: "删除",
+        undoDelete: "撤销",
+        editText: "编辑文本",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "注意：将替换子节点"
     )
 
     public static let portuguese = WebViewInspectorLocalizations(
@@ -895,6 +1084,27 @@ public struct WebViewInspectorLocalizations: Equatable, Sendable {
         stopMonitoring: "Parar",
         autoStartLabel: "Auto-iniciar",
         autoStartTooltip: "Iniciar monitoramento automaticamente em novas WebViews e navegações",
-        parseLargeJsonLabel: "Analisar JSON"
+        parseLargeJsonLabel: "Analisar JSON",
+        tabElements: "Elementos",
+        inspectElementTooltip: "Inspecionar elemento",
+        pickElement: "Selecionar",
+        pickElementBannerText: "Toque e arraste na página para inspecionar",
+        clearHighlightTooltip: "Limpar destaque",
+        noElementSelected: "Toque em \"Selecionar\" para inspecionar um elemento HTML.",
+        boxModelTitle: "Box Model",
+        attributesTitle: "Atributos",
+        computedStylesTitle: "Estilos computados",
+        styleSearchPlaceholder: "Filtrar estilos...",
+        parentNodeLabel: "Pai",
+        childrenNodesLabel: "Filhos",
+        useInConsoleLabel: "Usar $0 no console",
+        hideElement: "Ocultar",
+        showElement: "Mostrar",
+        duplicateElement: "Duplicar",
+        deleteElement: "Excluir",
+        undoDelete: "Desfazer",
+        editText: "Editar texto",
+        addChildHtml: "+ HTML",
+        editTextReplacesChildrenNote: "Nota: substitui os nós filhos"
     )
 }

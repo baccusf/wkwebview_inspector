@@ -2,8 +2,9 @@
 //  WebViewInspectorViewController.swift
 //  WebViewInspector
 //
-//  Floating overlay controller hosting HeaderView + WebViewInspectorPanelView
-//  with header-only dragging, minimal pill mode, and safe-area clamping.
+//  Floating overlay controller hosting HeaderView + WebViewInspectorPanelView,
+//  PickBannerView for Element Pick Mode, minimal pill mode, reactive config updates,
+//  and safe-area clamping.
 //
 
 #if canImport(UIKit)
@@ -28,18 +29,23 @@ public final class WebViewInspectorViewController: UIViewController {
     private var consoleErrorCount = 0
     private var networkErrorCount = 0
     private var hasActiveWebViews = false
+    private var isElementPickerActive = false
 
     // Containers
     private let cardContainer = UIView()
     private let headerView: WebViewInspectorHeaderView
     private let panelView: WebViewInspectorPanelView
     private let minimalView: WebViewInspectorMinimalView
+    private let pickBannerView: WebViewInspectorPickBannerView
 
     // Drag state (strictly bound to headerView or minimalView)
     private var dragStartCenter: CGPoint = .zero
 
     /// The currently visible interactive overlay shell used by `WebViewInspectorOverlayWindow.hitTest`.
     var interactiveContainerView: UIView? {
+        if isElementPickerActive {
+            return pickBannerView
+        }
         return currentSizeMode == .minimal ? minimalView : cardContainer
     }
 
@@ -52,10 +58,11 @@ public final class WebViewInspectorViewController: UIViewController {
         self.headerView = WebViewInspectorHeaderView(theme: theme, localizations: localizations)
         self.panelView = WebViewInspectorPanelView(
             inspector: inspector,
-            theme: theme,
-            localizations: localizations
+            theme: nil,
+            localizations: nil
         )
         self.minimalView = WebViewInspectorMinimalView(theme: theme)
+        self.pickBannerView = WebViewInspectorPickBannerView(theme: theme, localizations: localizations)
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -70,9 +77,10 @@ public final class WebViewInspectorViewController: UIViewController {
         view.backgroundColor = .clear
         setupCardContainer()
         setupMinimalView()
+        setupPickBannerView()
         bindHeaderActions()
         setupDragGestures()
-        subscribeToBadges()
+        subscribeToInspector()
     }
 
     public override func viewDidLayoutSubviews() {
@@ -80,23 +88,19 @@ public final class WebViewInspectorViewController: UIViewController {
         if !hasPositionedInitially && view.bounds.width > 0 && view.bounds.height > 0 {
             hasPositionedInitially = true
             layoutForCurrentMode(animated: false)
+        } else if isElementPickerActive {
+            layoutPickBanner()
         }
     }
 
     // MARK: - Setup
 
     private func setupCardContainer() {
-        cardContainer.backgroundColor = theme.surface.withAlphaComponent(theme.opacity)
-        cardContainer.layer.cornerRadius = theme.borderRadius
-        cardContainer.layer.borderWidth = 1
-        cardContainer.layer.borderColor = theme.border.cgColor
-        cardContainer.layer.shadowColor = UIColor.black.cgColor
-        cardContainer.layer.shadowOpacity = 0.35
-        cardContainer.layer.shadowRadius = 14
-        cardContainer.layer.shadowOffset = CGSize(width: 0, height: 6)
+        applyCardTheme()
         view.addSubview(cardContainer)
 
         let innerClip = UIView()
+        innerClip.tag = 9801
         innerClip.layer.cornerRadius = theme.borderRadius
         innerClip.clipsToBounds = true
         innerClip.translatesAutoresizingMaskIntoConstraints = false
@@ -133,7 +137,24 @@ public final class WebViewInspectorViewController: UIViewController {
         view.addSubview(minimalView)
     }
 
+    private func setupPickBannerView() {
+        pickBannerView.isHidden = true
+        pickBannerView.onCancelTapped = { [weak self] in
+            Task { [weak self] in
+                await self?.inspector.stopElementPicker(clearHighlight: true)
+            }
+        }
+        view.addSubview(pickBannerView)
+    }
+
     private func bindHeaderActions() {
+        headerView.onInspectElementTapped = { [weak self] in
+            guard let self = self else { return }
+            self.panelView.dismissPopups()
+            Task { [weak self] in
+                await self?.inspector.startElementPicker(webViewId: nil)
+            }
+        }
         headerView.onMinimalTapped = { [weak self] in
             self?.updateSizeMode(.minimal)
         }
@@ -159,11 +180,21 @@ public final class WebViewInspectorViewController: UIViewController {
         minimalView.addGestureRecognizer(minimalPan)
     }
 
-    private func subscribeToBadges() {
+    private func subscribeToInspector() {
         consoleErrorCount = inspector.getConsoleLogs().reduce(0) { $0 + ($1.level == .error ? 1 : 0) }
         networkErrorCount = inspector.getNetworkLogs().reduce(0) { $0 + ($1.isError ? 1 : 0) }
         hasActiveWebViews = !inspector.getRegisteredWebViews().isEmpty
+        isElementPickerActive = inspector.isElementPickerActive
+        headerView.updateInspectElementState(enabled: hasActiveWebViews, isActive: isElementPickerActive)
         refreshMinimalPill()
+
+        inspector.configPublisher
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] newConfig in
+                self?.applyConfig(newConfig)
+            }
+            .store(in: &cancellables)
 
         inspector.consoleLogsPublisher
             .receive(on: DispatchQueue.main)
@@ -188,15 +219,60 @@ public final class WebViewInspectorViewController: UIViewController {
             .sink { [weak self] webViews in
                 guard let self = self else { return }
                 self.hasActiveWebViews = !webViews.isEmpty
+                self.headerView.updateInspectElementState(
+                    enabled: self.hasActiveWebViews,
+                    isActive: self.isElementPickerActive
+                )
                 self.refreshMinimalPill()
             }
             .store(in: &cancellables)
+
+        inspector.isElementPickerActivePublisher
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] active in
+                guard let self = self else { return }
+                let wasActive = self.isElementPickerActive
+                self.isElementPickerActive = active
+                self.headerView.updateInspectElementState(enabled: self.hasActiveWebViews, isActive: active)
+
+                if wasActive && !active && self.inspector.selectedElement != nil {
+                    if self.currentSizeMode == .minimal {
+                        self.currentSizeMode = self.lastNonMinimalSizeMode
+                        self.headerView.updateSizeMode(self.currentSizeMode)
+                    }
+                    self.panelView.selectTab(.elements, notify: true)
+                }
+
+                self.layoutForCurrentMode(animated: true)
+            }
+            .store(in: &cancellables)
+    }
+
+    private func applyConfig(_ config: WebViewInspectorConfig) {
+        self.theme = config.theme
+        self.localizations = config.localizations
+        applyCardTheme()
+        headerView.updateStyle(theme: theme, localizations: localizations)
+        pickBannerView.applyStyle(theme: theme, localizations: localizations)
+        refreshMinimalPill()
+    }
+
+    private func applyCardTheme() {
+        cardContainer.backgroundColor = theme.surface.withAlphaComponent(theme.opacity)
+        cardContainer.layer.cornerRadius = theme.borderRadius
+        cardContainer.layer.borderWidth = 1
+        cardContainer.layer.borderColor = theme.border.cgColor
+        cardContainer.layer.shadowColor = UIColor.black.cgColor
+        cardContainer.layer.shadowOpacity = 0.35
+        cardContainer.layer.shadowRadius = 14
+        cardContainer.layer.shadowOffset = CGSize(width: 0, height: 6)
+        cardContainer.viewWithTag(9801)?.layer.cornerRadius = theme.borderRadius
     }
 
     private func refreshMinimalPill() {
         let totalErrors = consoleErrorCount + networkErrorCount
         minimalView.update(hasActiveWebViews: hasActiveWebViews, errorCount: totalErrors, theme: theme)
-        if currentSizeMode == .minimal {
+        if !isElementPickerActive && currentSizeMode == .minimal {
             let pillWidth: CGFloat = totalErrors > 0 ? 74 : 46
             minimalView.bounds.size = CGSize(width: pillWidth, height: 38)
             minimalView.center = clampedCenter(minimalView.center, size: minimalView.bounds.size)
@@ -241,11 +317,31 @@ public final class WebViewInspectorViewController: UIViewController {
         )
     }
 
+    private func layoutPickBanner() {
+        let safe = safeAreaBounds()
+        let horizontalInset: CGFloat = 12
+        let width = min(420, max(240, safe.width - horizontalInset * 2))
+        let height: CGFloat = 42
+        let x = safe.minX + (safe.width - width) / 2.0
+        let y = safe.minY + 8
+        pickBannerView.frame = CGRect(x: x, y: y, width: width, height: height)
+    }
+
     private func layoutForCurrentMode(animated: Bool) {
         let safe = safeAreaBounds()
         let padding: CGFloat = 10
 
         let applyLayout: () -> Void = {
+            if self.isElementPickerActive {
+                self.layoutPickBanner()
+                self.pickBannerView.isHidden = false
+                self.cardContainer.isHidden = true
+                self.minimalView.isHidden = true
+                return
+            }
+
+            self.pickBannerView.isHidden = true
+
             switch self.currentSizeMode {
             case .minimal:
                 let totalErrors = self.consoleErrorCount + self.networkErrorCount
@@ -289,12 +385,12 @@ public final class WebViewInspectorViewController: UIViewController {
     // MARK: - Dragging
 
     @objc private func handleHeaderPan(_ gesture: UIPanGestureRecognizer) {
-        guard currentSizeMode == .medium else { return }
+        guard !isElementPickerActive && currentSizeMode == .medium else { return }
         handlePan(gesture, target: cardContainer, snapToEdge: false)
     }
 
     @objc private func handleMinimalPan(_ gesture: UIPanGestureRecognizer) {
-        guard currentSizeMode == .minimal else { return }
+        guard !isElementPickerActive && currentSizeMode == .minimal else { return }
         handlePan(gesture, target: minimalView, snapToEdge: true)
     }
 

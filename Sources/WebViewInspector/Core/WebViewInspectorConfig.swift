@@ -143,9 +143,10 @@ public enum WebViewInspectorSizeMode: CaseIterable, Sendable {
 /// Available DevTools tabs inside `WebViewInspectorPanelView`.
 public enum WebViewInspectorTab: Int, CaseIterable, Sendable {
     case console = 0
-    case network = 1
-    case storage = 2
-    case info = 3
+    case elements = 1
+    case network = 2
+    case storage = 3
+    case info = 4
 }
 
 // MARK: - Configuration
@@ -205,6 +206,45 @@ public struct WebViewInspectorConfig: @unchecked Sendable {
         self.onConsoleLog = onConsoleLog
         self.onNetworkLog = onNetworkLog
         self.onError = onError
+    }
+
+    /// Returns a copy of this configuration with selectively overridden fields.
+    public func copyWith(
+        maxConsoleLogCount: Int? = nil,
+        enableScriptHistory: Bool? = nil,
+        maxScriptHistoryCount: Int? = nil,
+        enableAutoResultLogging: Bool? = nil,
+        enableBase64ScriptEncoding: Bool? = nil,
+        enableUnicodeQuoteNormalization: Bool? = nil,
+        debugMode: Bool? = nil,
+        enableNetworkMonitoring: Bool? = nil,
+        maxNetworkLogCount: Int? = nil,
+        slowRequestThreshold: TimeInterval? = nil,
+        localizations: WebViewInspectorLocalizations? = nil,
+        theme: WebViewInspectorTheme? = nil,
+        onScriptExecuted: ((String, String) -> Void)? = nil,
+        onConsoleLog: ((WebViewInspectorConsoleMessage) -> Void)? = nil,
+        onNetworkLog: ((WebViewInspectorNetworkLog) -> Void)? = nil,
+        onError: ((Error, String) -> Void)? = nil
+    ) -> WebViewInspectorConfig {
+        return WebViewInspectorConfig(
+            maxConsoleLogCount: maxConsoleLogCount ?? self.maxConsoleLogCount,
+            enableScriptHistory: enableScriptHistory ?? self.enableScriptHistory,
+            maxScriptHistoryCount: maxScriptHistoryCount ?? self.maxScriptHistoryCount,
+            enableAutoResultLogging: enableAutoResultLogging ?? self.enableAutoResultLogging,
+            enableBase64ScriptEncoding: enableBase64ScriptEncoding ?? self.enableBase64ScriptEncoding,
+            enableUnicodeQuoteNormalization: enableUnicodeQuoteNormalization ?? self.enableUnicodeQuoteNormalization,
+            debugMode: debugMode ?? self.debugMode,
+            enableNetworkMonitoring: enableNetworkMonitoring ?? self.enableNetworkMonitoring,
+            maxNetworkLogCount: maxNetworkLogCount ?? self.maxNetworkLogCount,
+            slowRequestThreshold: slowRequestThreshold ?? self.slowRequestThreshold,
+            localizations: localizations ?? self.localizations,
+            theme: theme ?? self.theme,
+            onScriptExecuted: onScriptExecuted ?? self.onScriptExecuted,
+            onConsoleLog: onConsoleLog ?? self.onConsoleLog,
+            onNetworkLog: onNetworkLog ?? self.onNetworkLog,
+            onError: onError ?? self.onError
+        )
     }
 
     /// Development configuration preset.
