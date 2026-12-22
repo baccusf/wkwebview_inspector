@@ -16,7 +16,7 @@ public typealias WebViewInspectorColor = NSColor
 #endif
 
 /// Visual theme configuration for WebView Inspector overlay and embeddable panel.
-public struct WebViewInspectorTheme {
+public struct WebViewInspectorTheme: @unchecked Sendable {
     public let surface: WebViewInspectorColor
     public let surfaceElevated: WebViewInspectorColor
     public let surfaceSubtle: WebViewInspectorColor

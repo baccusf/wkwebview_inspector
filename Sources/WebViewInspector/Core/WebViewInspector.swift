@@ -16,7 +16,7 @@ import UIKit
 
 /// Main singleton facade for WebView Inspector functionality.
 /// All convenience methods safely no-op when the inspector has not been initialized.
-public final class WebViewInspector {
+public final class WebViewInspector: @unchecked Sendable {
 
     // MARK: - Singleton
 
@@ -27,8 +27,21 @@ public final class WebViewInspector {
 
     internal let implementation = WebViewInspectorImpl()
 
+    private static let initLock = NSLock()
+    private nonisolated(unsafe) static var _isInitialized: Bool = false
+
     /// Whether any `initialize*` method has been called (and not subsequently disposed).
-    public private(set) static var isInitialized: Bool = false
+    public static var isInitialized: Bool {
+        initLock.lock()
+        defer { initLock.unlock() }
+        return _isInitialized
+    }
+
+    private static func setInitialized(_ value: Bool) {
+        initLock.lock()
+        _isInitialized = value
+        initLock.unlock()
+    }
 
     /// Underlying protocol instance (useful for injecting into `WebViewInspectorPanelView`).
     public static var instance: WebViewInspectorProtocol {
@@ -139,7 +152,7 @@ public final class WebViewInspector {
 
     /// Initialize inspector with custom configuration.
     public static func initialize(config: WebViewInspectorConfig) {
-        isInitialized = true
+        setInitialized(true)
         shared.implementation.initialize(config: config)
     }
 
@@ -151,25 +164,30 @@ public final class WebViewInspector {
         WebViewInspectorRegistry.reset()
         guard isInitialized else { return }
         shared.implementation.dispose()
-        isInitialized = false
+        setInitialized(false)
     }
 
     #if canImport(UIKit)
-    private static var floatingButtonWindow: WebViewInspectorFloatingButtonWindow?
+    private nonisolated(unsafe) static var floatingButtonWindow: WebViewInspectorFloatingButtonWindow?
+    private nonisolated(unsafe) static var _isFloatingButtonVisible: Bool = false
 
     /// Whether the draggable floating debug button overlay is currently visible.
     public static var isFloatingButtonVisible: Bool {
-        guard let window = floatingButtonWindow else { return false }
-        return !window.isHidden
+        initLock.lock()
+        defer { initLock.unlock() }
+        return _isFloatingButtonVisible
     }
 
     /// Show a draggable, edge-snapping floating debug button overlay with live error count badge.
     public static func showFloatingButton(
         theme: WebViewInspectorTheme? = nil,
         initialAlignment: WebViewInspectorFloatingAlignment = .bottomRight,
-        onPressed: (() -> Void)? = nil
+        onPressed: (@Sendable () -> Void)? = nil
     ) {
         guard isInitialized else { return }
+        initLock.lock()
+        _isFloatingButtonVisible = true
+        initLock.unlock()
         DispatchQueue.main.async {
             if let existing = floatingButtonWindow {
                 existing.showButton()
@@ -188,6 +206,9 @@ public final class WebViewInspector {
 
     /// Hide and release the floating debug button overlay.
     public static func hideFloatingButton() {
+        initLock.lock()
+        _isFloatingButtonVisible = false
+        initLock.unlock()
         DispatchQueue.main.async {
             floatingButtonWindow?.hideButton()
             floatingButtonWindow = nil
@@ -397,7 +418,7 @@ public final class WebViewInspector {
     }
 
     /// Execute JavaScript in the active WebView (completion handler).
-    public static func executeScript(_ script: String, completion: @escaping (String?, Error?) -> Void) {
+    public static func executeScript(_ script: String, completion: @escaping @Sendable (String?, Error?) -> Void) {
         guard isInitialized else {
             completion(nil, WebViewInspectorError.notInitialized)
             return

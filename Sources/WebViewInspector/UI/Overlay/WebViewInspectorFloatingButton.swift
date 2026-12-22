@@ -11,7 +11,7 @@ import Combine
 import UIKit
 
 /// Initial corner alignment for `WebViewInspectorFloatingButton`.
-public enum WebViewInspectorFloatingAlignment {
+public enum WebViewInspectorFloatingAlignment: Sendable {
     case topLeft
     case topRight
     case bottomLeft

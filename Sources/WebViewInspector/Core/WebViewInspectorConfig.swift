@@ -11,7 +11,7 @@ import WebKit
 // MARK: - Console Message Level
 
 /// Console message level enumeration.
-public enum WebViewInspectorConsoleLevel: String, CaseIterable {
+public enum WebViewInspectorConsoleLevel: String, CaseIterable, Sendable {
     case log = "log"
     case warning = "warning"
     case error = "error"
@@ -38,7 +38,7 @@ public enum WebViewInspectorConsoleLevel: String, CaseIterable {
 // MARK: - Console Message
 
 /// Console message model.
-public struct WebViewInspectorConsoleMessage: Identifiable, Equatable {
+public struct WebViewInspectorConsoleMessage: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let webViewId: String
     public let level: WebViewInspectorConsoleLevel
@@ -89,7 +89,7 @@ public struct WebViewInspectorConsoleMessage: Identifiable, Equatable {
 // MARK: - WebView Instance
 
 /// WebView instance model for tracking registered WebViews without creating retain cycles.
-public struct WebViewInspectorInstance {
+public struct WebViewInspectorInstance: @unchecked Sendable {
     public let id: String
     public weak var webView: AnyObject?
     public var url: String?
@@ -111,7 +111,7 @@ public struct WebViewInspectorInstance {
 // MARK: - Size Mode
 
 /// Size mode enumeration for inspector window.
-public enum WebViewInspectorSizeMode: CaseIterable {
+public enum WebViewInspectorSizeMode: CaseIterable, Sendable {
     case minimal
     case medium
     case maximized
@@ -141,7 +141,7 @@ public enum WebViewInspectorSizeMode: CaseIterable {
 // MARK: - DevTools Tab
 
 /// Available DevTools tabs inside `WebViewInspectorPanelView`.
-public enum WebViewInspectorTab: Int, CaseIterable {
+public enum WebViewInspectorTab: Int, CaseIterable, Sendable {
     case console = 0
     case network = 1
     case storage = 2
@@ -151,7 +151,7 @@ public enum WebViewInspectorTab: Int, CaseIterable {
 // MARK: - Configuration
 
 /// Configuration for WebView Inspector.
-public struct WebViewInspectorConfig {
+public struct WebViewInspectorConfig: @unchecked Sendable {
     public let maxConsoleLogCount: Int
     public let enableScriptHistory: Bool
     public let maxScriptHistoryCount: Int

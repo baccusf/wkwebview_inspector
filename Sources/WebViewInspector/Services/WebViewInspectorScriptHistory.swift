@@ -11,7 +11,7 @@ import Foundation
 // MARK: - Script History Model
 
 /// Script history entry model.
-public struct WebViewInspectorScriptHistory: Equatable {
+public struct WebViewInspectorScriptHistory: Equatable, Sendable {
     public let script: String
     public var usageCount: Int
     public let timestamp: Date
@@ -47,7 +47,7 @@ public struct WebViewInspectorScriptHistory: Equatable {
 // MARK: - Script History Manager
 
 /// Manager for script history operations with configurable cap and persistence.
-public final class WebViewInspectorScriptHistoryManager {
+public final class WebViewInspectorScriptHistoryManager: @unchecked Sendable {
 
     /// Pre-loaded frequently used JavaScript snippets.
     public static let defaultSnippets: [String] = [
@@ -229,7 +229,7 @@ public final class WebViewInspectorScriptHistoryManager {
 // MARK: - Script History Controller
 
 /// Controller for script history UI operations.
-public final class WebViewInspectorScriptHistoryController {
+public final class WebViewInspectorScriptHistoryController: @unchecked Sendable {
     private let manager: WebViewInspectorScriptHistoryManager
 
     public init(manager: WebViewInspectorScriptHistoryManager = WebViewInspectorScriptHistoryManager()) {

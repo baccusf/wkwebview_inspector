@@ -1,6 +1,6 @@
 # WebView Inspector 🔍
 
-[![Swift](https://img.shields.io/badge/Swift-5.7+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-5.7+%20%7C%206%20Ready-orange.svg)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
@@ -44,6 +44,23 @@
 - `WKWebView.registerInspector(id:url:observeURL:enableNetworkMonitoring:)`（弱参照 `NSMapTable` + 自動 ID + `observeURL` KVO 制御）。
 - 隠し 5 タップトリガー（`UIView.addWebViewInspectorTapTrigger`）、エッジスナップ付きフローティングボタン（`WebViewInspector.showFloatingButton()`）。
 - iOS 15+ ボトムシート（`WebViewInspectorPanelViewController.presentSheet(from:)`）、UIKit（`WebViewInspectorPanelView`）、SwiftUI（`WebViewInspectorPanel`）埋め込み対応。
+
+---
+
+## 📸 スクリーンショット
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/ios_console_dark.png" width="210" alt="Console Tab (Dark)"><br><sub><b>コンソール (Dark)</b><br>JSON ツリー · フィルター · フローティングボタン</sub></td>
+    <td align="center"><img src="screenshots/ios_network_dark.png" width="210" alt="Network Tab"><br><sub><b>ネットワーク</b><br>監視中 · 停止/自動開始 · SLOW · cURL</sub></td>
+    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>ストレージ &amp; Cookie</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/ios_info_dark.png" width="210" alt="Info Tab"><br><sub><b>ナビゲーション &amp; ページ情報</b><br>URL バー · ビューポート / DOM / 読み込み時間</sub></td>
+    <td align="center"><img src="screenshots/ios_console_light.png" width="210" alt="Light Theme"><br><sub><b>ライトテーマ</b><br>高コントラストライト / システムテーマ</sub></td>
+    <td></td>
+  </tr>
+</table>
 
 ---
 
@@ -145,7 +162,7 @@ WebViewInspectorPanelViewController.presentSheet(from: self, initialTab: .networ
 ## 📱 要件
 
 - **iOS 15.0+**（SwiftPM 単体テスト用に `macOS 12.0+`）
-- **Swift 5.7+**
+- **Swift 5.7+ / Swift 6 Strict Concurrency (`Sendable`) 対応**
 - **Xcode 14.0+**
 
 ## 📄 ライセンス

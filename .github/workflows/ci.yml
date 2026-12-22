@@ -22,8 +22,8 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Build Swift Package (macOS)
-        run: swift build
+      - name: Build Swift Package (macOS + Swift 6 Strict Concurrency)
+        run: swift build -Xswiftc -strict-concurrency=complete
 
       - name: Run Unit Tests
         run: swift test

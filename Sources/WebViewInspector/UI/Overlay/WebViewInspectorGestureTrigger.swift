@@ -9,7 +9,7 @@
 import Foundation
 
 /// Platform-independent rolling-window multi-tap detector for deterministic testing and UI binding.
-public final class WebViewInspectorTapTriggerDetector {
+public final class WebViewInspectorTapTriggerDetector: @unchecked Sendable {
     public let tapCount: Int
     public let window: TimeInterval
     public var enabled: Bool
@@ -59,6 +59,7 @@ import ObjectiveC
 import UIKit
 
 /// UIKit gesture recognizer helper that triggers `WebViewInspector.toggle()` after rapid taps.
+@MainActor
 public final class WebViewInspectorGestureTrigger: NSObject {
     public let detector: WebViewInspectorTapTriggerDetector
     public let gestureRecognizer: UITapGestureRecognizer
@@ -86,7 +87,7 @@ public final class WebViewInspectorGestureTrigger: NSObject {
     }
 }
 
-private var gestureTriggerAssociationKey: UInt8 = 0
+private nonisolated(unsafe) var gestureTriggerAssociationKey: UInt8 = 0
 
 public extension UIView {
 

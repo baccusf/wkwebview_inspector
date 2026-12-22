@@ -8,7 +8,7 @@
 import Foundation
 
 /// Localization strings for WebView Inspector UI across 8 languages.
-public struct WebViewInspectorLocalizations: Equatable {
+public struct WebViewInspectorLocalizations: Equatable, Sendable {
     public let activeWebView: String
     public let javascriptPlaceholder: String
     public let execute: String

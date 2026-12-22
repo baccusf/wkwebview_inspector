@@ -8,7 +8,7 @@
 import Foundation
 
 /// Captured WebView `fetch` or `XMLHttpRequest` network entry.
-public struct WebViewInspectorNetworkLog: Equatable, Identifiable {
+public struct WebViewInspectorNetworkLog: Equatable, Identifiable, Sendable {
     public let id: String
     public let webViewId: String
     public let method: String
