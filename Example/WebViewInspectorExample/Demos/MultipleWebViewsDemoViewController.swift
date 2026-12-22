@@ -152,7 +152,6 @@ class MultipleWebViewsDemoViewController: UIViewController {
 
         for (index, _) in webViewConfigs.enumerated() {
             let configuration = WKWebViewConfiguration()
-            configuration.preferences.javaScriptEnabled = true
 
             let webView = WKWebView(frame: .zero, configuration: configuration)
             webView.navigationDelegate = self
