@@ -1,6 +1,6 @@
 # WebView Inspector 🔍
 
-[![Swift](https://img.shields.io/badge/Swift-5.7+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-5.7+%20%7C%206%20Ready-orange.svg)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
@@ -57,6 +57,23 @@
 ### 🎨 **테마 & 8개 언어 다국어**
 - `.dark`(기본 슬레이트 DevTools), `.light`, iOS 동적 `.system` 테마 및 `copyWith(...)` 커스터마이징.
 - 8개 언어 프리셋(`en`, `ko`, `ja`, `es`, `fr`, `de`, `zh`, `pt`), BCP-47 파싱(`byLanguageCode("ko-KR")`), `.current` 시스템 언어 자동 매칭.
+
+---
+
+## 📸 스크린샷
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/ios_console_dark.png" width="210" alt="Console 탭 (Dark)"><br><sub><b>콘솔 (Dark)</b><br>JSON 트리 · 필터 · 플로팅 버튼</sub></td>
+    <td align="center"><img src="screenshots/ios_network_dark.png" width="210" alt="Network 탭"><br><sub><b>네트워크</b><br>수집 중 · 정지/자동 시작 · SLOW · cURL</sub></td>
+    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies 탭"><br><sub><b>스토리지 &amp; 쿠키</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/ios_info_dark.png" width="210" alt="Info 탭"><br><sub><b>네비게이션 &amp; 페이지 정보</b><br>URL 바 · 뷰포트 / DOM / 로드 시간</sub></td>
+    <td align="center"><img src="screenshots/ios_console_light.png" width="210" alt="Light 테마"><br><sub><b>라이트 테마</b><br>고대비 라이트 / 시스템 테마</sub></td>
+    <td></td>
+  </tr>
+</table>
 
 ---
 
@@ -259,7 +276,7 @@ WebViewInspector.initialize(config: config)
 ## 📱 요구사항
 
 - **iOS 15.0+** (SwiftPM 단위 테스트용 `macOS 12.0+`)
-- **Swift 5.7+**
+- **Swift 5.7+ / Swift 6 Strict Concurrency (`Sendable`) 완전 대응**
 - **Xcode 14.0+**
 
 ## 🤝 기여하기

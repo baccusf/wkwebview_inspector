@@ -13,9 +13,9 @@ import WebKit
 
 internal enum WebViewInspectorRegistry {
     private static let lock = NSLock()
-    private static var webViewIds = NSMapTable<WKWebView, NSString>.weakToStrongObjects()
-    private static var urlObservers = NSMapTable<WKWebView, NSKeyValueObservation>.weakToStrongObjects()
-    private static var autoCounter: Int = 0
+    private nonisolated(unsafe) static var webViewIds = NSMapTable<WKWebView, NSString>.weakToStrongObjects()
+    private nonisolated(unsafe) static var urlObservers = NSMapTable<WKWebView, NSKeyValueObservation>.weakToStrongObjects()
+    private nonisolated(unsafe) static var autoCounter: Int = 0
 
     static func nextAutoWebViewId() -> String {
         lock.lock()
@@ -119,11 +119,14 @@ public extension WKWebView {
 
         if observeURL {
             let observation = self.observe(\.url, options: [.new]) { [weak self] webView, _ in
-                guard let self = self,
-                      let registeredId = self.inspectorWebViewId else {
-                    return
+                Task { @MainActor [weak self, weak webView] in
+                    guard let self = self,
+                          let webView = webView,
+                          let registeredId = self.inspectorWebViewId else {
+                        return
+                    }
+                    WebViewInspector.updateWebViewUrl(registeredId, url: webView.url?.absoluteString)
                 }
-                WebViewInspector.updateWebViewUrl(registeredId, url: webView.url?.absoluteString)
             }
             WebViewInspectorRegistry.setURLObserver(observation, for: self)
         } else {

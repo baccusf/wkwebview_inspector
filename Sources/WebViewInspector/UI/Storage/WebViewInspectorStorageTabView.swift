@@ -322,9 +322,15 @@ final class WebViewInspectorStorageTabView: UIView, UITableViewDataSource, UITab
             let btn = UIButton(type: .system)
             btn.setTitle(type.label, for: .normal)
             btn.applyInspectorPadding(
-                top: 3, leading: 7, bottom: 3, trailing: 7,
-                font: .systemFont(ofSize: 9.5, weight: isSelected ? .bold : .medium)
+                top: 3, leading: 6, bottom: 3, trailing: 6,
+                font: .systemFont(ofSize: 9.0, weight: isSelected ? .bold : .medium)
             )
+            if var config = btn.configuration {
+                config.titleLineBreakMode = .byClipping
+                btn.configuration = config
+            }
+            btn.setContentCompressionResistancePriority(.required, for: .horizontal)
+            btn.setContentHuggingPriority(.required, for: .horizontal)
             btn.layer.cornerRadius = 5
             btn.layer.borderWidth = 0.8
             btn.backgroundColor = isSelected ? theme.accentSoft : theme.surfaceSubtle

@@ -17,7 +17,7 @@ import UIKit
 // MARK: - Inspector Implementation
 
 /// Core implementation of WebView Inspector functionality.
-public final class WebViewInspectorImpl: WebViewInspectorProtocol {
+public final class WebViewInspectorImpl: WebViewInspectorProtocol, @unchecked Sendable {
 
     // MARK: - Constants
 
@@ -183,7 +183,14 @@ public final class WebViewInspectorImpl: WebViewInspectorProtocol {
     ) {
         pruneDeallocatedWebViews()
 
-        let resolvedUrl = url ?? (webView as? WKWebView)?.url?.absoluteString
+        let resolvedUrl: String?
+        if let explicitUrl = url {
+            resolvedUrl = explicitUrl
+        } else if Thread.isMainThread, let wk = webView as? WKWebView {
+            resolvedUrl = MainActor.assumeIsolated { wk.url?.absoluteString }
+        } else {
+            resolvedUrl = nil
+        }
         let isFirst = activeWebViewId == nil
         let instance = WebViewInspectorInstance(
             id: id,
@@ -568,12 +575,10 @@ public final class WebViewInspectorImpl: WebViewInspectorProtocol {
             : safeScript
 
         do {
-            let rawResult = try await evaluateOnMain(webView: webView, script: finalScript)
+            let outcome = try await evaluateOnMain(webView: webView, script: finalScript)
 
-            if let dict = rawResult as? [String: Any],
-               let type = dict["type"] as? String,
-               type == "EXECUTION_ERROR" {
-                let errMsg = dict["error"] as? String ?? "Unknown error"
+            switch outcome {
+            case .executionError(let errMsg):
                 let error = WebViewInspectorError.scriptExecutionFailed(errMsg)
                 addConsoleLog(
                     activeId,
@@ -589,25 +594,24 @@ public final class WebViewInspectorImpl: WebViewInspectorProtocol {
                 config.onError?(error, activeId)
                 delegate?.inspectorDidExecuteScript(script, result: nil, error: error)
                 return nil
-            }
 
-            let formattedResult = WebViewInspectorScriptUtils.formatEvaluationResult(rawResult)
-
-            if config.enableAutoResultLogging {
-                addConsoleLog(
-                    activeId,
-                    message: WebViewInspectorConsoleMessage(
-                        webViewId: activeId,
-                        level: .log,
-                        message: ">> \(formattedResult)",
-                        timestamp: Date()
+            case .formatted(let formattedResult):
+                if config.enableAutoResultLogging {
+                    addConsoleLog(
+                        activeId,
+                        message: WebViewInspectorConsoleMessage(
+                            webViewId: activeId,
+                            level: .log,
+                            message: ">> \(formattedResult)",
+                            timestamp: Date()
+                        )
                     )
-                )
-            }
+                }
 
-            config.onScriptExecuted?(script, activeId)
-            delegate?.inspectorDidExecuteScript(script, result: formattedResult, error: nil)
-            return formattedResult
+                config.onScriptExecuted?(script, activeId)
+                delegate?.inspectorDidExecuteScript(script, result: formattedResult, error: nil)
+                return formattedResult
+            }
         } catch {
             let enhanced = WebViewInspectorScriptUtils.createEnhancedErrorMessage(
                 originalError: error.localizedDescription,
@@ -630,7 +634,7 @@ public final class WebViewInspectorImpl: WebViewInspectorProtocol {
         }
     }
 
-    public func executeScript(_ script: String, completion: @escaping (String?, Error?) -> Void) {
+    public func executeScript(_ script: String, completion: @escaping @Sendable (String?, Error?) -> Void) {
         Task {
             do {
                 let result = try await executeScript(script)
@@ -643,9 +647,20 @@ public final class WebViewInspectorImpl: WebViewInspectorProtocol {
 
     // MARK: - Private Helpers
 
+    private enum ScriptEvaluationOutcome: Sendable {
+        case executionError(String)
+        case formatted(String)
+    }
+
     @MainActor
-    private func evaluateOnMain(webView: WKWebView, script: String) async throws -> Any? {
-        return try await webView.evaluateJavaScript(script)
+    private func evaluateOnMain(webView: WKWebView, script: String) async throws -> ScriptEvaluationOutcome {
+        let rawResult = try await webView.evaluateJavaScript(script)
+        if let dict = rawResult as? [String: Any],
+           let type = dict["type"] as? String,
+           type == "EXECUTION_ERROR" {
+            return .executionError(dict["error"] as? String ?? "Unknown error")
+        }
+        return .formatted(WebViewInspectorScriptUtils.formatEvaluationResult(rawResult))
     }
 
     private func pruneDeallocatedWebViews() {
@@ -837,7 +852,7 @@ private final class ConsoleMessageHandler: NSObject, WKScriptMessageHandler {
 
 // MARK: - Error Types
 
-public enum WebViewInspectorError: Error, LocalizedError, Equatable {
+public enum WebViewInspectorError: Error, LocalizedError, Equatable, Sendable {
     case noActiveWebView
     case scriptExecutionFailed(String)
     case invalidConfiguration

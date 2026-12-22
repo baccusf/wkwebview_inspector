@@ -9,7 +9,7 @@ import Foundation
 import WebKit
 
 /// Snapshot of page and browser environment metadata for the active WebView.
-public struct WebViewInspectorPageInfo: Equatable {
+public struct WebViewInspectorPageInfo: Equatable, Sendable {
     public let title: String
     public let url: String
     public let readyState: String

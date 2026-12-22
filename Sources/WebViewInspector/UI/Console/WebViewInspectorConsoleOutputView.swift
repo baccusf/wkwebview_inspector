@@ -129,14 +129,12 @@ final class WebViewInspectorConsoleOutputView: UIView, UITableViewDataSource, UI
         searchToggleButton.setImage(UIImage(systemName: "magnifyingglass", withConfiguration: iconConfig), for: .normal)
         searchToggleButton.addTarget(self, action: #selector(toggleSearchTapped), for: .touchUpInside)
 
-        clearButton.setTitleColor(.white, for: .normal)
-        clearButton.titleLabel?.font = .systemFont(ofSize: 10, weight: .semibold)
-        clearButton.layer.cornerRadius = 4
+        clearButton.setImage(UIImage(systemName: "trash", withConfiguration: iconConfig), for: .normal)
         clearButton.addTarget(self, action: #selector(clearTapped), for: .touchUpInside)
         clearButton.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            clearButton.widthAnchor.constraint(equalToConstant: 52),
-            clearButton.heightAnchor.constraint(equalToConstant: 22)
+            clearButton.widthAnchor.constraint(equalToConstant: 24),
+            clearButton.heightAnchor.constraint(equalToConstant: 24)
         ])
 
         let spacer = UIView()
@@ -302,9 +300,8 @@ final class WebViewInspectorConsoleOutputView: UIView, UITableViewDataSource, UI
         searchToggleButton.tintColor = isSearchOpen ? theme.accent : theme.textSecondary
         searchToggleButton.accessibilityLabel = localizations.searchTooltip
 
-        clearButton.setTitle(localizations.clearConsoleTooltip.components(separatedBy: " ").first ?? "Clear", for: .normal)
-        clearButton.backgroundColor = theme.surfaceSubtle
-        clearButton.setTitleColor(theme.textPrimary, for: .normal)
+        clearButton.tintColor = theme.textSecondary
+        clearButton.accessibilityLabel = localizations.clearConsoleTooltip
 
         searchField.backgroundColor = theme.consoleBackground
         searchField.textColor = theme.textPrimary

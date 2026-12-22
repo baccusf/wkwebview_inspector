@@ -10,7 +10,7 @@ import Foundation
 import WebKit
 
 /// Storage backend inspected by `WebViewInspectorStorageService`.
-public enum WebViewInspectorStorageType: String, CaseIterable {
+public enum WebViewInspectorStorageType: String, CaseIterable, Sendable {
     case localStorage
     case sessionStorage
     case cookies
@@ -25,7 +25,7 @@ public enum WebViewInspectorStorageType: String, CaseIterable {
 }
 
 /// Key-value storage entry returned by `WebViewInspectorStorageService`.
-public struct WebViewInspectorStorageEntry: Equatable {
+public struct WebViewInspectorStorageEntry: Equatable, Sendable {
     public let key: String
     public let value: String
     public let domain: String?
@@ -51,7 +51,7 @@ public struct WebViewInspectorStorageEntry: Equatable {
 }
 
 /// Result wrapper returned when fetching storage entries.
-public struct WebViewInspectorStorageResult: Equatable {
+public struct WebViewInspectorStorageResult: Equatable, Sendable {
     public let entries: [WebViewInspectorStorageEntry]
     public let error: String?
 

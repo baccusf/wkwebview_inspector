@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Zero-Wrapper `WKWebView` Extension & Entry Triggers**:
   - Added `WKWebView.registerInspector(id:url:observeURL:enableNetworkMonitoring:)` with weak `NSMapTable` tracking, auto-generated IDs (`webview_1`, ...), and optional parameter-controlled `WKWebView.url` KVO observation.
   - Added `UIView.addWebViewInspectorTapTrigger(tapCount:window:enabled:)` (default: 5 taps within 2s) and `WebViewInspector.showFloatingButton()` / `hideFloatingButton()` with edge snapping and combined console + network error badge.
+- **Swift 6 Strict Concurrency (`Sendable`) Support**:
+  - Added `Sendable` / `@unchecked Sendable` conformance across all public models, presets (`WebViewInspectorLocalizations`, `WebViewInspectorTheme`, `WebViewInspectorConfig`, `WebViewInspectorConsoleMessage`, `WebViewInspectorNetworkLog`, `WebViewInspectorStorageEntry`, `WebViewInspectorPageInfo`), protocol, and thread-safe registries with zero `-strict-concurrency=complete` warnings.
 - **Reactive Combine Publishers**:
   - Exposed Combine `AnyPublisher` streams and `config` directly on `WebViewInspectorProtocol` while maintaining backward compatibility with `WebViewInspectorDelegate`.
 

@@ -9,7 +9,7 @@ import Foundation
 
 /// Thread-safe cached JSON parser used by Console, Network, and Storage views
 /// so scrolling never repeats synchronous `JSONSerialization` decoding.
-public final class WebViewInspectorJsonParser {
+public final class WebViewInspectorJsonParser: @unchecked Sendable {
 
     /// Default maximum payload length (10 KB) automatically parsed during list scrolling.
     /// Payloads larger than this threshold require an explicit tap ("Parse JSON").

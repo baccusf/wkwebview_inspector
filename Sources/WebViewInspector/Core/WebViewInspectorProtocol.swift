@@ -12,7 +12,7 @@ import WebKit
 // MARK: - WebView Inspector Protocol
 
 /// Main protocol for WebView Inspector functionality.
-public protocol WebViewInspectorProtocol: AnyObject {
+public protocol WebViewInspectorProtocol: AnyObject, Sendable {
 
     // MARK: - Configuration & State
 
@@ -112,7 +112,7 @@ public protocol WebViewInspectorProtocol: AnyObject {
     // MARK: - Script Execution & History
 
     func executeScript(_ script: String) async throws -> String?
-    func executeScript(_ script: String, completion: @escaping (String?, Error?) -> Void)
+    func executeScript(_ script: String, completion: @escaping @Sendable (String?, Error?) -> Void)
     var scriptHistoryManager: WebViewInspectorScriptHistoryManager { get }
 }
 

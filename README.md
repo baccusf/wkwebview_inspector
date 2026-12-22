@@ -1,6 +1,6 @@
 # WebView Inspector 🔍
 
-[![Swift](https://img.shields.io/badge/Swift-5.7+-orange.svg)](https://swift.org)
+[![Swift](https://img.shields.io/badge/Swift-5.7+%20%7C%206%20Ready-orange.svg)](https://swift.org)
 [![Platform](https://img.shields.io/badge/Platform-iOS%2015%2B%20%7C%20macOS%2012%2B-blue.svg)](https://developer.apple.com)
 [![SPM Compatible](https://img.shields.io/badge/SPM-Compatible-brightgreen.svg)](https://swift.org/package-manager)
 [![CocoaPods Compatible](https://img.shields.io/badge/CocoaPods-Compatible-green.svg)](https://cocoapods.org)
@@ -57,6 +57,23 @@
 ### 🎨 **Themes & 8-Language Localization**
 - Built-in `.dark` (default slate DevTools), `.light`, and iOS-native `.system` dynamic themes with `copyWith(...)`.
 - 8 complete language presets: English (`en`), Korean (`ko`), Japanese (`ja`), Spanish (`es`), French (`fr`), German (`de`), Chinese Simplified (`zh`), Portuguese (`pt`), plus BCP-47 lookup (`byLanguageCode`) and `.current` system locale detection.
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/ios_console_dark.png" width="210" alt="Console Tab (Dark)"><br><sub><b>Console (Dark)</b><br>JSON Tree · Filters · Floating Button</sub></td>
+    <td align="center"><img src="screenshots/ios_network_dark.png" width="210" alt="Network Tab"><br><sub><b>Network</b><br>Live / Stop / Auto-start · SLOW · cURL</sub></td>
+    <td align="center"><img src="screenshots/ios_storage_dark.png" width="210" alt="Storage & Cookies Tab"><br><sub><b>Storage &amp; Cookies</b><br>localStorage JSON · WKHTTPCookieStore</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/ios_info_dark.png" width="210" alt="Info Tab"><br><sub><b>Navigation &amp; Page Info</b><br>URL Bar · Viewport / DOM / Load Time</sub></td>
+    <td align="center"><img src="screenshots/ios_console_light.png" width="210" alt="Light Theme"><br><sub><b>Light Theme</b><br>High-contrast Light / System Theme</sub></td>
+    <td></td>
+  </tr>
+</table>
 
 ---
 
@@ -259,7 +276,7 @@ WebViewInspector.initialize(config: config)
 ## 📱 Requirements
 
 - **iOS 15.0+** (`macOS 12.0+` for SwiftPM unit tests)
-- **Swift 5.7+**
+- **Swift 5.7+ / Swift 6 Strict Concurrency (`Sendable`) Ready**
 - **Xcode 14.0+**
 
 ## 🤝 Contributing
