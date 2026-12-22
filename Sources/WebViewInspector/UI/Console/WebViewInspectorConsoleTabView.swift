@@ -77,11 +77,24 @@ final class WebViewInspectorConsoleTabView: UIView {
         inputViewBar.onExecute = { [weak self] script in
             guard let self = self else { return }
             self.hideHistory()
-            Task {
-                _ = try? await self.inspector.executeScript(script)
-                await MainActor.run {
-                    self.outputView.scrollToTop()
+            Task { @MainActor in
+                do {
+                    _ = try await self.inspector.executeScript(script)
+                } catch {
+                    let targetId = self.inspector.activeWebViewId ?? "inspector"
+                    self.inspector.addConsoleLog(
+                        targetId,
+                        message: WebViewInspectorConsoleMessage(
+                            webViewId: targetId,
+                            level: .error,
+                            message: ">> \(error.localizedDescription)",
+                            source: "WebViewInspector",
+                            line: 0,
+                            timestamp: Date()
+                        )
+                    )
                 }
+                self.outputView.scrollToTop()
             }
         }
 

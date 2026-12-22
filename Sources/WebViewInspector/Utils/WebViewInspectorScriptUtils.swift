@@ -227,7 +227,49 @@ public enum WebViewInspectorScriptUtils {
             """
         }
 
+        let trimmedBody = stripTrailingSemicolon(trimmed)
+        let isSimpleExpression = !looksLikeMultiStatement(trimmedBody)
+        let hasTopLevelReturn = matches(trimmed, pattern: #"\breturn\b"#)
         let encodedScript = jsonStringLiteral(trimmed)
+
+        let executionBlock: String
+        if isSimpleExpression {
+            // CSP-safe direct expression evaluation (works even when page CSP blocks 'unsafe-eval')
+            executionBlock = """
+                const __result = (
+                \(trimmedBody)
+                );
+                return __serialize(__result);
+            """
+        } else if hasTopLevelReturn {
+            // CSP-safe IIFE evaluation for scripts with top-level `return`
+            executionBlock = """
+                const __result = (function() {
+                \(trimmed)
+                })();
+                return __serialize(__result);
+            """
+        } else {
+            // Multi-statement fallback: try indirect eval first, fall back to CSP-safe IIFE on EvalError
+            executionBlock = """
+                const __source = \(encodedScript);
+                let __result;
+                try {
+                    __result = (0, eval)(__source);
+                } catch (__stmtErr) {
+                    if (__stmtErr && (__stmtErr.name === 'EvalError' || /unsafe-eval|Content Security Policy/i.test(String(__stmtErr)))) {
+                        __result = (function() {
+                        \(trimmed)
+                        })();
+                    } else if (__stmtErr instanceof SyntaxError && /\\breturn\\b/.test(__source)) {
+                        __result = (new Function(__source))();
+                    } else {
+                        throw __stmtErr;
+                    }
+                }
+                return __serialize(__result);
+            """
+        }
 
         return """
         (function() {
@@ -321,26 +363,7 @@ public enum WebViewInspectorScriptUtils {
             };
 
             try {
-                const __source = \(encodedScript);
-                let __result;
-                try {
-                    __result = (0, eval)('(' + __source + '\\n)');
-                } catch (__exprErr) {
-                    if (__exprErr instanceof SyntaxError) {
-                        try {
-                            __result = (0, eval)(__source);
-                        } catch (__stmtErr) {
-                            if (__stmtErr instanceof SyntaxError && /\\breturn\\b/.test(__source)) {
-                                __result = (new Function(__source))();
-                            } else {
-                                throw __stmtErr;
-                            }
-                        }
-                    } else {
-                        throw __exprErr;
-                    }
-                }
-                return __serialize(__result);
+        \(executionBlock)
             } catch (e) {
                 return {
                     error: e && e.message ? e.message : String(e),
@@ -442,6 +465,17 @@ public enum WebViewInspectorScriptUtils {
         }
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
         return regex.firstMatch(in: text, options: [], range: range) != nil
+    }
+
+    private static func looksLikeMultiStatement(_ script: String) -> Bool {
+        let statementPrefixPattern = #"^(?:const|let|var|if|for|while|do|switch|try|throw|return|class|import|export)\b"#
+        if matches(script, pattern: statementPrefixPattern) {
+            return true
+        }
+        if script.contains("\n") || script.contains(";") {
+            return true
+        }
+        return false
     }
 
     private static func stripTrailingSemicolon(_ text: String) -> String {

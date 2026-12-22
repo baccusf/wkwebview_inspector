@@ -42,14 +42,25 @@ final class ScriptUtilsTests: XCTestCase {
         XCTAssertTrue(wrapped.contains("Array.from(classList)"))
     }
 
-    func test_wrapScriptForSafeSerialization_supportsMultiStatementReturnAndCircularObjects() {
-        let script = "const a = { name: '한글' }; a.self = a; return a;"
-        let wrapped = WebViewInspectorScriptUtils.wrapScriptForSafeSerialization(script)
+    func test_wrapScriptForSafeSerialization_supportsSimpleExpressionReturnAndMultiStatement() {
+        // Simple expression runs CSP-safely without eval()
+        let exprWrapped = WebViewInspectorScriptUtils.wrapScriptForSafeSerialization("document.title;")
+        XCTAssertTrue(exprWrapped.contains("const __result = ("))
+        XCTAssertFalse(exprWrapped.contains("(0, eval)"))
 
-        XCTAssertTrue(wrapped.contains("new WeakSet()"))
-        XCTAssertTrue(wrapped.contains("'[Circular]'"))
-        XCTAssertTrue(wrapped.contains("new Function(__source)"))
-        XCTAssertTrue(wrapped.contains("(0, eval)"))
+        // Top-level return runs CSP-safely in an IIFE without eval()
+        let returnScript = "const a = { name: '한글' }; a.self = a; return a;"
+        let returnWrapped = WebViewInspectorScriptUtils.wrapScriptForSafeSerialization(returnScript)
+        XCTAssertTrue(returnWrapped.contains("new WeakSet()"))
+        XCTAssertTrue(returnWrapped.contains("'[Circular]'"))
+        XCTAssertTrue(returnWrapped.contains("(function() {"))
+        XCTAssertFalse(returnWrapped.contains("(0, eval)"))
+
+        // Multi-statement without explicit return uses eval with CSP EvalError fallback
+        let multiStmt = "const x = 10; x + 20"
+        let multiWrapped = WebViewInspectorScriptUtils.wrapScriptForSafeSerialization(multiStmt)
+        XCTAssertTrue(multiWrapped.contains("(0, eval)"))
+        XCTAssertTrue(multiWrapped.contains("EvalError"))
     }
 
     func test_detectUnsupportedType_andEnhancedErrorMessage() {

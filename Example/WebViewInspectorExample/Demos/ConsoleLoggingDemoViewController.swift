@@ -160,7 +160,6 @@ class ConsoleLoggingDemoViewController: UIViewController {
 
     private func setupWebView() {
         let configuration = WKWebViewConfiguration()
-        configuration.preferences.javaScriptEnabled = true
 
         let wkWebView = WKWebView(frame: .zero, configuration: configuration)
         wkWebView.navigationDelegate = self

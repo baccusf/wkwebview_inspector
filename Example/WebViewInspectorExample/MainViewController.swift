@@ -23,10 +23,10 @@ class MainViewController: UIViewController {
             DemoItem(title: "JavaScript Execution", subtitle: "Execute custom scripts", action: .scriptExecution)
         ]),
         ("Advanced Features", [
-            DemoItem(title: "Script History", subtitle: "Persistent script management", action: .scriptHistory),
-            DemoItem(title: "Configuration Demo", subtitle: "Different config options", action: .configurationDemo),
-            DemoItem(title: "Error Handling", subtitle: "Error scenarios and recovery", action: .errorHandling),
-            DemoItem(title: "Performance Testing", subtitle: "Inspector performance metrics", action: .performanceTesting)
+            DemoItem(title: "Network & Storage Lab", subtitle: "fetch/XHR capture, localStorage & Cookies", action: .scriptHistory),
+            DemoItem(title: "Theme, Language & Triggers", subtitle: "Dark/Light/System, 8 languages, sheet & 5x tap", action: .configurationDemo),
+            DemoItem(title: "Error & JSON Tree", subtitle: "JSON Tree, >10KB lazy parse, circular & DOM", action: .errorHandling),
+            DemoItem(title: "Performance Testing", subtitle: "500-log batch ingestion & scroll benchmark", action: .performanceTesting)
         ]),
         ("Inspector Controls", [
             DemoItem(title: "Show Inspector", subtitle: "Display the inspector overlay", action: .showInspector),
@@ -48,6 +48,8 @@ class MainViewController: UIViewController {
 
     private func setupUI() {
         title = "WebView Inspector Demo"
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.titleView = UIView() // Keep back button title while rendering 2-line header below
         view.backgroundColor = UIColor.systemGroupedBackground
 
         // Add inspector toggle button
@@ -70,13 +72,40 @@ class MainViewController: UIViewController {
     private func setupTableView() {
         tableView.delegate = self
         tableView.dataSource = self
+        tableView.backgroundColor = UIColor.systemGroupedBackground
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "DemoCell")
         tableView.translatesAutoresizingMaskIntoConstraints = false
+
+        // 2-line large title header so "WebView Inspector Demo" never truncates
+        let headerContainer = UIView()
+        headerContainer.backgroundColor = .clear
+        let titleLabel = UILabel()
+        titleLabel.text = "WebView Inspector\nDemo"
+        titleLabel.font = UIFont.systemFont(ofSize: 32, weight: .bold)
+        titleLabel.textColor = .label
+        titleLabel.numberOfLines = 2
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        headerContainer.addSubview(titleLabel)
+        NSLayoutConstraint.activate([
+            titleLabel.topAnchor.constraint(equalTo: headerContainer.topAnchor, constant: 4),
+            titleLabel.leadingAnchor.constraint(equalTo: headerContainer.leadingAnchor, constant: 20),
+            titleLabel.trailingAnchor.constraint(equalTo: headerContainer.trailingAnchor, constant: -20),
+            titleLabel.bottomAnchor.constraint(equalTo: headerContainer.bottomAnchor, constant: -8)
+        ])
+        let targetWidth = view.bounds.width > 0 ? view.bounds.width : 390
+        let fittingSize = headerContainer.systemLayoutSizeFitting(
+            CGSize(width: targetWidth, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        headerContainer.frame = CGRect(origin: .zero, size: fittingSize)
+        tableView.tableHeaderView = headerContainer
 
         view.addSubview(tableView)
 
         NSLayoutConstraint.activate([
-            tableView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            tableView.topAnchor.constraint(equalTo: view.topAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
