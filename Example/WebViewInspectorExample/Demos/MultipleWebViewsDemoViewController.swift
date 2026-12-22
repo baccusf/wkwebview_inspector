@@ -97,25 +97,28 @@ class MultipleWebViewsDemoViewController: UIViewController {
         toolbar.translatesAutoresizingMaskIntoConstraints = false
 
         let backButton = UIBarButtonItem(
-            title: "Back",
+            image: UIImage(systemName: "chevron.backward"),
             style: .plain,
             target: self,
             action: #selector(goBack)
         )
+        backButton.accessibilityLabel = "Back"
 
         let forwardButton = UIBarButtonItem(
-            title: "Forward",
+            image: UIImage(systemName: "chevron.forward"),
             style: .plain,
             target: self,
             action: #selector(goForward)
         )
+        forwardButton.accessibilityLabel = "Forward"
 
         let refreshButton = UIBarButtonItem(
-            title: "Refresh",
+            image: UIImage(systemName: "arrow.clockwise"),
             style: .plain,
             target: self,
             action: #selector(refresh)
         )
+        refreshButton.accessibilityLabel = "Refresh"
 
         let addLogButton = UIBarButtonItem(
             title: "Add Log",
@@ -131,11 +134,9 @@ class MultipleWebViewsDemoViewController: UIViewController {
             action: #selector(clearConsole)
         )
 
-        let flexSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-
         toolbar.setItems([
-            backButton, flexSpace, forwardButton, flexSpace,
-            refreshButton, flexSpace, addLogButton, flexSpace, clearButton
+            backButton, forwardButton, refreshButton,
+            .flexibleSpace(), addLogButton, .flexibleSpace(), clearButton
         ], animated: false)
 
         view.addSubview(toolbar)

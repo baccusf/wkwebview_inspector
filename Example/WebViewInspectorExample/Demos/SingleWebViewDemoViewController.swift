@@ -75,25 +75,28 @@ class SingleWebViewDemoViewController: UIViewController {
         toolbar.translatesAutoresizingMaskIntoConstraints = false
 
         let backButton = UIBarButtonItem(
-            title: "Back",
+            image: UIImage(systemName: "chevron.backward"),
             style: .plain,
             target: self,
             action: #selector(goBack)
         )
+        backButton.accessibilityLabel = "Back"
 
         let forwardButton = UIBarButtonItem(
-            title: "Forward",
+            image: UIImage(systemName: "chevron.forward"),
             style: .plain,
             target: self,
             action: #selector(goForward)
         )
+        forwardButton.accessibilityLabel = "Forward"
 
         let refreshButton = UIBarButtonItem(
-            title: "Refresh",
+            image: UIImage(systemName: "arrow.clockwise"),
             style: .plain,
             target: self,
             action: #selector(refresh)
         )
+        refreshButton.accessibilityLabel = "Refresh"
 
         let urlButton = UIBarButtonItem(
             title: "URLs",
@@ -109,11 +112,9 @@ class SingleWebViewDemoViewController: UIViewController {
             action: #selector(toggleInspector)
         )
 
-        let flexSpace = UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil)
-
         toolbar.setItems([
-            backButton, flexSpace, forwardButton, flexSpace,
-            refreshButton, flexSpace, urlButton, flexSpace, inspectorButton
+            backButton, forwardButton, refreshButton,
+            .flexibleSpace(), urlButton, .flexibleSpace(), inspectorButton
         ], animated: false)
 
         view.addSubview(toolbar)
