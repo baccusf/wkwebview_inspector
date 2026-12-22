@@ -2,9 +2,11 @@
 //  WebViewInspectorImpl.swift
 //  WebViewInspector
 //
-//  Core implementation of WebView Inspector
+//  Core implementation of WebView Inspector with reactive Combine publishers,
+//  safe JS execution, per-WebView console/network hooks, and clean lifecycle.
 //
 
+import Combine
 import Foundation
 import WebKit
 
@@ -14,15 +16,32 @@ import UIKit
 
 // MARK: - Inspector Implementation
 
-/// Core implementation of WebView Inspector functionality
-public class WebViewInspectorImpl: WebViewInspectorProtocol {
+/// Core implementation of WebView Inspector functionality.
+public final class WebViewInspectorImpl: WebViewInspectorProtocol {
 
-    // MARK: - Properties
+    // MARK: - Constants
 
-    private var config: WebViewInspectorConfig = .development
+    private static let consoleHandlerName = "__wkWebViewInspectorConsole"
+    private static let consoleUserScriptMarker = "/* __WK_WEBVIEW_INSPECTOR_CONSOLE_HOOK__ */"
+
+    // MARK: - State Properties
+
+    public private(set) var config: WebViewInspectorConfig = .development
+    public private(set) var activeWebViewId: String?
+    public private(set) var isVisible: Bool = false
+    public private(set) var isEnabled: Bool = false
+    public private(set) var isNetworkAutoStartEnabled: Bool = false
+
     private var registeredWebViews: [String: WebViewInspectorInstance] = [:]
-    private var activeWebViewId: String?
+    private var registrationOrder: [String] = []
     private var consoleLogs: [WebViewInspectorConsoleMessage] = []
+    private var networkLogs: [WebViewInspectorNetworkLog] = []
+    private var networkEnabledWebViews: Set<String> = []
+    private var networkPausedWebViews: Set<String> = []
+    private var preparedNetworkWebViews: Set<String> = []
+    private var isDisposed: Bool = false
+
+    public let scriptHistoryManager: WebViewInspectorScriptHistoryManager
 
     #if canImport(UIKit)
     private var overlayWindow: WebViewInspectorOverlayWindow?
@@ -30,56 +49,224 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
 
     public weak var delegate: WebViewInspectorDelegate?
 
-    public private(set) var isVisible: Bool = false
+    // MARK: - Combine Subjects
+
+    private let consoleLogsSubject = CurrentValueSubject<[WebViewInspectorConsoleMessage], Never>([])
+    private let networkLogsSubject = CurrentValueSubject<[WebViewInspectorNetworkLog], Never>([])
+    private let networkAutoStartSubject = CurrentValueSubject<Bool, Never>(false)
+    private let activeWebViewIdSubject = CurrentValueSubject<String?, Never>(nil)
+    private let isVisibleSubject = CurrentValueSubject<Bool, Never>(false)
+    private let isEnabledSubject = CurrentValueSubject<Bool, Never>(false)
+    private let webViewsSubject = CurrentValueSubject<[WebViewInspectorInstance], Never>([])
+
+    public var consoleLogsPublisher: AnyPublisher<[WebViewInspectorConsoleMessage], Never> {
+        consoleLogsSubject.eraseToAnyPublisher()
+    }
+
+    public var networkLogsPublisher: AnyPublisher<[WebViewInspectorNetworkLog], Never> {
+        networkLogsSubject.eraseToAnyPublisher()
+    }
+
+    public var networkAutoStartPublisher: AnyPublisher<Bool, Never> {
+        networkAutoStartSubject.eraseToAnyPublisher()
+    }
+
+    public var activeWebViewIdPublisher: AnyPublisher<String?, Never> {
+        activeWebViewIdSubject.eraseToAnyPublisher()
+    }
+
+    public var isVisiblePublisher: AnyPublisher<Bool, Never> {
+        isVisibleSubject.eraseToAnyPublisher()
+    }
+
+    public var isEnabledPublisher: AnyPublisher<Bool, Never> {
+        isEnabledSubject.eraseToAnyPublisher()
+    }
+
+    public var webViewsPublisher: AnyPublisher<[WebViewInspectorInstance], Never> {
+        webViewsSubject.eraseToAnyPublisher()
+    }
 
     // MARK: - Initialization
 
-    public init() {}
+    public init(
+        scriptHistoryManager: WebViewInspectorScriptHistoryManager = WebViewInspectorScriptHistoryManager(
+            maxHistoryCount: 15,
+            includeDefaultSnippets: true
+        )
+    ) {
+        self.scriptHistoryManager = scriptHistoryManager
+    }
 
     public func initialize(config: WebViewInspectorConfig) {
+        self.isDisposed = false
         self.config = config
+        self.scriptHistoryManager.maxHistoryCount = config.maxScriptHistoryCount
+        self.isNetworkAutoStartEnabled = config.enableNetworkMonitoring
+        self.networkAutoStartSubject.send(config.enableNetworkMonitoring)
 
         if config.debugMode {
-            print("🚀 WebViewInspector initialized with debug mode enabled")
+            print("🚀 WebViewInspector initialized (networkAutoStart: \(config.enableNetworkMonitoring))")
+        }
+    }
+
+    public func dispose() {
+        guard !isDisposed else { return }
+        isDisposed = true
+
+        #if canImport(UIKit)
+        DispatchQueue.main.async { [weak self] in
+            self?.overlayWindow?.hide()
+            self?.overlayWindow = nil
+        }
+        #endif
+
+        hide()
+
+        let webViewIds = Array(registeredWebViews.keys)
+        for id in webViewIds {
+            if let wkWebView = registeredWebViews[id]?.wkWebView {
+                Task { @MainActor in
+                    self.cleanupConsoleHook(from: wkWebView)
+                    await WebViewInspectorNetworkService.uninstallHook(webView: wkWebView)
+                }
+            }
+        }
+
+        registeredWebViews.removeAll()
+        registrationOrder.removeAll()
+        networkEnabledWebViews.removeAll()
+        networkPausedWebViews.removeAll()
+        preparedNetworkWebViews.removeAll()
+        activeWebViewId = nil
+        isEnabled = false
+        isVisible = false
+
+        activeWebViewIdSubject.send(nil)
+        isEnabledSubject.send(false)
+        isVisibleSubject.send(false)
+        webViewsSubject.send([])
+    }
+
+    // MARK: - Pre-Creation WKWebViewConfiguration Preparation
+
+    @MainActor
+    public func prepareConfiguration(
+        _ configuration: WKWebViewConfiguration,
+        webViewId: String,
+        enableNetworkMonitoring: Bool? = nil
+    ) {
+        installConsoleHook(on: configuration.userContentController, webViewId: webViewId)
+
+        let shouldEnableNetwork = enableNetworkMonitoring ?? isNetworkAutoStartEnabled
+        if shouldEnableNetwork {
+            preparedNetworkWebViews.insert(webViewId)
+            networkEnabledWebViews.insert(webViewId)
+            networkPausedWebViews.remove(webViewId)
+            WebViewInspectorNetworkService.prepareConfiguration(
+                configuration,
+                webViewId: webViewId,
+                onLog: { [weak self] log in
+                    self?.addNetworkLog(log)
+                }
+            )
         }
     }
 
     // MARK: - WebView Management
 
-    public func registerWebView(_ id: String, webView: AnyObject, url: String?) {
+    public func registerWebView(
+        _ id: String,
+        webView: AnyObject,
+        url: String? = nil,
+        enableNetworkMonitoring: Bool? = nil
+    ) {
+        pruneDeallocatedWebViews()
+
+        let resolvedUrl = url ?? (webView as? WKWebView)?.url?.absoluteString
+        let isFirst = activeWebViewId == nil
         let instance = WebViewInspectorInstance(
             id: id,
             webView: webView,
-            url: url,
-            isActive: activeWebViewId == id
+            url: resolvedUrl,
+            isActive: isFirst || activeWebViewId == id
         )
 
+        if registeredWebViews[id] == nil {
+            registrationOrder.append(id)
+        }
         registeredWebViews[id] = instance
 
-        // Set as active if it's the first one
-        if activeWebViewId == nil {
-            setActiveWebView(id)
+        if isFirst {
+            activeWebViewId = id
+            activeWebViewIdSubject.send(id)
+            delegate?.inspectorDidChangeActiveWebView(id)
         }
 
-        // Inject console monitoring script
-        injectConsoleMonitoringScript(webView)
+        if !isEnabled {
+            isEnabled = true
+            isEnabledSubject.send(true)
+        }
+
+        if let wkWebView = webView as? WKWebView {
+            Task { @MainActor [weak self, weak wkWebView] in
+                guard let self = self, let wkWebView = wkWebView else { return }
+                self.injectConsoleMonitoringScript(wkWebView, webViewId: id)
+            }
+        }
 
         notifyWebViewListChanged()
 
+        // Determine whether network monitoring should start immediately (independent of overlay visibility)
+        let shouldStartNetwork: Bool
+        if let explicit = enableNetworkMonitoring {
+            shouldStartNetwork = explicit
+            if !explicit {
+                networkPausedWebViews.insert(id)
+                networkEnabledWebViews.remove(id)
+            }
+        } else {
+            shouldStartNetwork = isNetworkAutoStartEnabled || preparedNetworkWebViews.contains(id)
+        }
+
+        if shouldStartNetwork {
+            networkPausedWebViews.remove(id)
+            networkEnabledWebViews.insert(id)
+            if webView is WKWebView {
+                Task { [weak self] in
+                    await self?.enableNetworkMonitoring(for: id)
+                }
+            }
+        }
+
         if config.debugMode {
-            print("📱 WebView registered: \(id) - \(url ?? "no URL")")
+            print("📱 WebView registered: \(id) - \(resolvedUrl ?? "no URL") (network: \(shouldStartNetwork))")
         }
     }
 
     public func unregisterWebView(_ id: String) {
-        registeredWebViews.removeValue(forKey: id)
-
-        // If this was the active WebView, select another one
-        if activeWebViewId == id {
-            activeWebViewId = registeredWebViews.keys.first
-            if let newActiveId = activeWebViewId {
-                delegate?.inspectorDidChangeActiveWebView(newActiveId)
+        if let wkWebView = registeredWebViews[id]?.wkWebView {
+            Task { @MainActor [weak self, weak wkWebView] in
+                guard let wkWebView = wkWebView else { return }
+                self?.cleanupConsoleHook(from: wkWebView)
+                await WebViewInspectorNetworkService.uninstallHook(webView: wkWebView)
             }
+        }
+
+        registeredWebViews.removeValue(forKey: id)
+        registrationOrder.removeAll { $0 == id }
+        networkEnabledWebViews.remove(id)
+        networkPausedWebViews.remove(id)
+        preparedNetworkWebViews.remove(id)
+
+        if activeWebViewId == id {
+            let nextActive = registrationOrder.first { registeredWebViews[$0]?.webView != nil }
+            activeWebViewId = nextActive
+            if let nextId = nextActive {
+                registeredWebViews[nextId]?.isActive = true
+                delegate?.inspectorDidChangeActiveWebView(nextId)
+            }
+            activeWebViewIdSubject.send(nextActive)
         }
 
         notifyWebViewListChanged()
@@ -90,9 +277,18 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
     }
 
     public func updateWebViewUrl(_ id: String, url: String?) {
+        guard registeredWebViews[id] != nil else { return }
         registeredWebViews[id]?.url = url
-
         notifyWebViewListChanged()
+
+        if networkEnabledWebViews.contains(id) ||
+            (isNetworkAutoStartEnabled && !networkPausedWebViews.contains(id)) {
+            if registeredWebViews[id]?.wkWebView != nil {
+                Task { [weak self] in
+                    await self?.enableNetworkMonitoring(for: id)
+                }
+            }
+        }
 
         if config.debugMode {
             print("📱 WebView URL updated: \(id) - \(url ?? "no URL")")
@@ -100,13 +296,14 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
     }
 
     public func setActiveWebView(_ id: String) {
-        // Update active status for all WebViews
-        for (webViewId, var instance) in registeredWebViews {
-            instance.isActive = (webViewId == id)
-            registeredWebViews[webViewId] = instance
+        guard registeredWebViews[id] != nil else { return }
+
+        for key in registeredWebViews.keys {
+            registeredWebViews[key]?.isActive = (key == id)
         }
 
         activeWebViewId = id
+        activeWebViewIdSubject.send(id)
         delegate?.inspectorDidChangeActiveWebView(id)
         notifyWebViewListChanged()
 
@@ -116,40 +313,57 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
     }
 
     public func getRegisteredWebViews() -> [WebViewInspectorInstance] {
-        return Array(registeredWebViews.values)
+        pruneDeallocatedWebViews()
+        return registrationOrder.compactMap { registeredWebViews[$0] }
     }
 
     // MARK: - Inspector Control
 
     public func show() {
         #if canImport(UIKit)
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.isVisible else { return }
+
+            if self.overlayWindow == nil {
+                self.overlayWindow = WebViewInspectorOverlayWindow(inspector: self)
+            }
+
+            self.overlayWindow?.show()
+            self.isVisible = true
+            self.isVisibleSubject.send(true)
+            self.delegate?.inspectorDidChangeVisibility(true)
+
+            if self.config.debugMode {
+                print("👁️ Inspector shown")
+            }
+        }
+        #else
         guard !isVisible else { return }
-
-        if overlayWindow == nil {
-            overlayWindow = WebViewInspectorOverlayWindow(inspector: self)
-        }
-
-        overlayWindow?.show()
         isVisible = true
+        isVisibleSubject.send(true)
         delegate?.inspectorDidChangeVisibility(true)
-
-        if config.debugMode {
-            print("👁️ Inspector shown")
-        }
         #endif
     }
 
     public func hide() {
         #if canImport(UIKit)
-        guard isVisible else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, self.isVisible else { return }
 
-        overlayWindow?.hide()
-        isVisible = false
-        delegate?.inspectorDidChangeVisibility(false)
+            self.overlayWindow?.hide()
+            self.isVisible = false
+            self.isVisibleSubject.send(false)
+            self.delegate?.inspectorDidChangeVisibility(false)
 
-        if config.debugMode {
-            print("👁️ Inspector hidden")
+            if self.config.debugMode {
+                print("👁️ Inspector hidden")
+            }
         }
+        #else
+        guard isVisible else { return }
+        isVisible = false
+        isVisibleSubject.send(false)
+        delegate?.inspectorDidChangeVisibility(false)
         #endif
     }
 
@@ -161,59 +375,160 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
         }
     }
 
+    public func enable() {
+        guard !isEnabled else { return }
+        isEnabled = true
+        isEnabledSubject.send(true)
+    }
+
+    public func disable() {
+        isEnabled = false
+        isEnabledSubject.send(false)
+        if isVisible {
+            hide()
+        }
+    }
+
+    public func toggleEnabled() {
+        if isEnabled {
+            disable()
+        } else {
+            enable()
+        }
+    }
+
     // MARK: - Console Management
 
     public func addConsoleLog(_ webViewId: String, message: WebViewInspectorConsoleMessage) {
-        consoleLogs.append(message)
+        addConsoleLogs(webViewId, messages: [message])
+    }
 
-        // Limit console logs
-        if consoleLogs.count > config.maxConsoleLogCount {
-            consoleLogs.removeFirst(consoleLogs.count - config.maxConsoleLogCount)
+    public func addConsoleLogs(_ webViewId: String, messages: [WebViewInspectorConsoleMessage]) {
+        guard !messages.isEmpty else { return }
+
+        for message in messages {
+            let resolved = message.webViewId.isEmpty
+                ? WebViewInspectorConsoleMessage(
+                    id: message.id,
+                    webViewId: webViewId,
+                    level: message.level,
+                    message: message.message,
+                    source: message.source,
+                    line: message.line,
+                    timestamp: message.timestamp
+                )
+                : message
+            consoleLogs.insert(resolved, at: 0)
         }
 
-        // Notify delegate
+        if consoleLogs.count > config.maxConsoleLogCount {
+            consoleLogs.removeLast(consoleLogs.count - config.maxConsoleLogCount)
+        }
+
+        consoleLogsSubject.send(consoleLogs)
         delegate?.inspectorDidUpdateConsoleLogs(consoleLogs)
-        config.onConsoleLog?(message)
+
+        if let callback = config.onConsoleLog {
+            for message in messages {
+                callback(message)
+            }
+        }
 
         #if canImport(UIKit)
-        // Update UI
-        DispatchQueue.main.async {
-            self.overlayWindow?.updateConsoleLogs()
+        DispatchQueue.main.async { [weak self] in
+            self?.overlayWindow?.updateConsoleLogs()
         }
         #endif
-
-        if config.debugMode {
-            print("📝 Console log added: [\(message.level.displayText)] \(message.message)")
-        }
     }
-
-#if canImport(UIKit)
-    private func notifyWebViewListChanged() {
-        DispatchQueue.main.async {
-            self.overlayWindow?.updateWebViewSelector()
-        }
-    }
-#else
-    private func notifyWebViewListChanged() {}
-#endif
 
     public func clearConsoleLogs() {
         consoleLogs.removeAll()
+        consoleLogsSubject.send(consoleLogs)
         delegate?.inspectorDidUpdateConsoleLogs(consoleLogs)
 
         #if canImport(UIKit)
-        DispatchQueue.main.async {
-            self.overlayWindow?.updateConsoleLogs()
+        DispatchQueue.main.async { [weak self] in
+            self?.overlayWindow?.updateConsoleLogs()
         }
         #endif
-
-        if config.debugMode {
-            print("🗑️ Console logs cleared")
-        }
     }
 
     public func getConsoleLogs() -> [WebViewInspectorConsoleMessage] {
         return consoleLogs
+    }
+
+    // MARK: - Network Monitoring
+
+    public func addNetworkLog(_ log: WebViewInspectorNetworkLog) {
+        networkLogs.insert(log, at: 0)
+        if networkLogs.count > config.maxNetworkLogCount {
+            networkLogs.removeLast(networkLogs.count - config.maxNetworkLogCount)
+        }
+
+        networkLogsSubject.send(networkLogs)
+        delegate?.inspectorDidUpdateNetworkLogs(networkLogs)
+        config.onNetworkLog?(log)
+    }
+
+    public func clearNetworkLogs() {
+        networkLogs.removeAll()
+        networkLogsSubject.send(networkLogs)
+        delegate?.inspectorDidUpdateNetworkLogs(networkLogs)
+    }
+
+    public func getNetworkLogs() -> [WebViewInspectorNetworkLog] {
+        return networkLogs
+    }
+
+    public func isNetworkMonitoringEnabled(for webViewId: String) -> Bool {
+        guard !webViewId.isEmpty else { return false }
+        return networkEnabledWebViews.contains(webViewId)
+    }
+
+    @discardableResult
+    public func enableNetworkMonitoring(for webViewId: String) async -> Bool {
+        guard let instance = registeredWebViews[webViewId] else {
+            return false
+        }
+
+        networkPausedWebViews.remove(webViewId)
+        networkEnabledWebViews.insert(webViewId)
+
+        guard let wkWebView = instance.wkWebView else {
+            return true
+        }
+
+        return await WebViewInspectorNetworkService.installHook(
+            webViewId: webViewId,
+            webView: wkWebView,
+            onLog: { [weak self] log in
+                self?.addNetworkLog(log)
+            }
+        )
+    }
+
+    @discardableResult
+    public func disableNetworkMonitoring(for webViewId: String) async -> Bool {
+        networkEnabledWebViews.remove(webViewId)
+        preparedNetworkWebViews.remove(webViewId)
+        if !webViewId.isEmpty {
+            networkPausedWebViews.insert(webViewId)
+        }
+
+        guard let wkWebView = registeredWebViews[webViewId]?.wkWebView else {
+            return registeredWebViews[webViewId] != nil
+        }
+
+        return await WebViewInspectorNetworkService.uninstallHook(webView: wkWebView)
+    }
+
+    public func setNetworkAutoStart(_ enabled: Bool) {
+        guard isNetworkAutoStartEnabled != enabled else { return }
+        isNetworkAutoStartEnabled = enabled
+        if enabled {
+            networkPausedWebViews.removeAll()
+        }
+        networkAutoStartSubject.send(enabled)
     }
 
     // MARK: - Script Execution
@@ -221,63 +536,96 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
     public func executeScript(_ script: String) async throws -> String? {
         guard let activeId = activeWebViewId,
               let instance = registeredWebViews[activeId],
-              let webView = instance.webView as? WKWebView else {
+              let webView = instance.wkWebView else {
             throw WebViewInspectorError.noActiveWebView
         }
 
+        let trimmed = script.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+
+        // Save to script history if enabled
+        if config.enableScriptHistory {
+            scriptHistoryManager.addScript(trimmed)
+        }
+
+        // Always log user input `> script` BEFORE evaluation so ordering is deterministic
+        let inputLog = WebViewInspectorConsoleMessage(
+            webViewId: activeId,
+            level: .log,
+            message: "> \(script)",
+            timestamp: Date()
+        )
+        addConsoleLog(activeId, message: inputLog)
+
         var processedScript = script
-
-        // Normalize Unicode quotes if enabled
         if config.enableUnicodeQuoteNormalization {
-            processedScript = normalizeUnicodeQuotes(processedScript)
+            processedScript = WebViewInspectorScriptUtils.normalizeUnicodeQuotes(processedScript)
         }
 
-        // Encode script if needed
-        if config.enableBase64ScriptEncoding {
-            processedScript = encodeScriptAsBase64(processedScript)
-        }
-
-        // Wrap script for safe execution
-        let wrappedScript = wrapScriptForExecution(processedScript)
+        let safeScript = WebViewInspectorScriptUtils.wrapScriptForSafeSerialization(processedScript)
+        let finalScript = config.enableBase64ScriptEncoding
+            ? WebViewInspectorScriptUtils.encodeScriptAsBase64Wrapper(safeScript)
+            : safeScript
 
         do {
-            let result = try await webView.evaluateJavaScript(wrappedScript)
-            let resultString = stringifyResult(result ?? "")
+            let rawResult = try await evaluateOnMain(webView: webView, script: finalScript)
 
-            // Add to script history if enabled
-            if config.enableScriptHistory {
-                WebViewInspectorScriptHistoryManager().addScript(script)
+            if let dict = rawResult as? [String: Any],
+               let type = dict["type"] as? String,
+               type == "EXECUTION_ERROR" {
+                let errMsg = dict["error"] as? String ?? "Unknown error"
+                let error = WebViewInspectorError.scriptExecutionFailed(errMsg)
+                addConsoleLog(
+                    activeId,
+                    message: WebViewInspectorConsoleMessage(
+                        webViewId: activeId,
+                        level: .error,
+                        message: ">> Error: \(errMsg)",
+                        source: "WebViewInspector",
+                        line: 0,
+                        timestamp: Date()
+                    )
+                )
+                config.onError?(error, activeId)
+                delegate?.inspectorDidExecuteScript(script, result: nil, error: error)
+                return nil
             }
 
-            // Auto-log result if enabled
-            if config.enableAutoResultLogging && !resultString.isEmpty {
-                let logMessage = WebViewInspectorConsoleMessage(
+            let formattedResult = WebViewInspectorScriptUtils.formatEvaluationResult(rawResult)
+
+            if config.enableAutoResultLogging {
+                addConsoleLog(
+                    activeId,
+                    message: WebViewInspectorConsoleMessage(
+                        webViewId: activeId,
+                        level: .log,
+                        message: ">> \(formattedResult)",
+                        timestamp: Date()
+                    )
+                )
+            }
+
+            config.onScriptExecuted?(script, activeId)
+            delegate?.inspectorDidExecuteScript(script, result: formattedResult, error: nil)
+            return formattedResult
+        } catch {
+            let enhanced = WebViewInspectorScriptUtils.createEnhancedErrorMessage(
+                originalError: error.localizedDescription,
+                script: script
+            )
+            addConsoleLog(
+                activeId,
+                message: WebViewInspectorConsoleMessage(
                     webViewId: activeId,
-                    level: .log,
-                    message: "Script result: \(resultString)",
+                    level: .error,
+                    message: enhanced,
+                    source: "WebViewInspector",
+                    line: 0,
                     timestamp: Date()
                 )
-                addConsoleLog(activeId, message: logMessage)
-            }
-
-            // Notify callbacks
-            config.onScriptExecuted?(script, activeId)
-            delegate?.inspectorDidExecuteScript(script, result: resultString, error: nil)
-
-            if config.debugMode {
-                print("⚡ Script executed successfully: \(script.prefix(50))...")
-            }
-
-            return resultString
-
-        } catch {
+            )
             config.onError?(error, activeId)
             delegate?.inspectorDidExecuteScript(script, result: nil, error: error)
-
-            if config.debugMode {
-                print("❌ Script execution failed: \(error.localizedDescription)")
-            }
-
             throw error
         }
     }
@@ -293,113 +641,175 @@ public class WebViewInspectorImpl: WebViewInspectorProtocol {
         }
     }
 
-    // MARK: - Private Methods
+    // MARK: - Private Helpers
 
-    private func injectConsoleMonitoringScript(_ webView: AnyObject) {
-        guard let wkWebView = webView as? WKWebView else { return }
-
-        let script = """
-        (function() {
-            const originalLog = console.log;
-            const originalWarn = console.warn;
-            const originalError = console.error;
-            const originalInfo = console.info;
-
-            console.log = function(...args) {
-                originalLog.apply(console, args);
-                webkit.messageHandlers.consoleLog.postMessage({
-                    level: 'log',
-                    message: args.join(' '),
-                    timestamp: Date.now()
-                });
-            };
-
-            console.warn = function(...args) {
-                originalWarn.apply(console, args);
-                webkit.messageHandlers.consoleLog.postMessage({
-                    level: 'warning',
-                    message: args.join(' '),
-                    timestamp: Date.now()
-                });
-            };
-
-            console.error = function(...args) {
-                originalError.apply(console, args);
-                webkit.messageHandlers.consoleLog.postMessage({
-                    level: 'error',
-                    message: args.join(' '),
-                    timestamp: Date.now()
-                });
-            };
-
-            console.info = function(...args) {
-                originalInfo.apply(console, args);
-                webkit.messageHandlers.consoleLog.postMessage({
-                    level: 'info',
-                    message: args.join(' '),
-                    timestamp: Date.now()
-                });
-            };
-        })();
-        """
-
-        let userScript = WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: false)
-        wkWebView.configuration.userContentController.addUserScript(userScript)
-
-        // Add message handler for console logs
-        wkWebView.configuration.userContentController.add(ConsoleMessageHandler(inspector: self), name: "consoleLog")
+    @MainActor
+    private func evaluateOnMain(webView: WKWebView, script: String) async throws -> Any? {
+        return try await webView.evaluateJavaScript(script)
     }
 
-    private func normalizeUnicodeQuotes(_ script: String) -> String {
-        return script
-            .replacingOccurrences(of: "\u{201C}", with: "\"") // Left double quotation mark
-            .replacingOccurrences(of: "\u{201D}", with: "\"") // Right double quotation mark
-            .replacingOccurrences(of: "\u{2018}", with: "'")  // Left single quotation mark
-            .replacingOccurrences(of: "\u{2019}", with: "'")  // Right single quotation mark
+    private func pruneDeallocatedWebViews() {
+        let deadIds = registrationOrder.filter { registeredWebViews[$0]?.webView == nil }
+        guard !deadIds.isEmpty else { return }
+        for id in deadIds {
+            registeredWebViews.removeValue(forKey: id)
+            registrationOrder.removeAll { $0 == id }
+            networkEnabledWebViews.remove(id)
+            networkPausedWebViews.remove(id)
+            preparedNetworkWebViews.remove(id)
+        }
+        if let active = activeWebViewId, registeredWebViews[active] == nil {
+            activeWebViewId = registrationOrder.first
+            if let next = activeWebViewId {
+                registeredWebViews[next]?.isActive = true
+            }
+            activeWebViewIdSubject.send(activeWebViewId)
+        }
     }
 
-    private func encodeScriptAsBase64(_ script: String) -> String {
-        guard let data = script.data(using: .utf8) else { return script }
-        let base64 = data.base64EncodedString()
-        return "eval(atob('\(base64)'))"
+    private func notifyWebViewListChanged() {
+        let current = getRegisteredWebViews()
+        webViewsSubject.send(current)
+        #if canImport(UIKit)
+        DispatchQueue.main.async { [weak self] in
+            self?.overlayWindow?.updateWebViewSelector()
+        }
+        #endif
     }
 
-    private func wrapScriptForExecution(_ script: String) -> String {
+    // MARK: - Console Hook Injection & Cleanup
+
+    @MainActor
+    private func installConsoleHook(on controller: WKUserContentController, webViewId: String) {
+        let script = buildConsoleMonitoringScript()
+
+        // Remove any existing inspector console handler & scripts before re-adding
+        controller.removeScriptMessageHandler(forName: Self.consoleHandlerName)
+        removeConsoleUserScripts(from: controller)
+
+        let userScript = WKUserScript(
+            source: script,
+            injectionTime: .atDocumentStart,
+            forMainFrameOnly: false
+        )
+        controller.addUserScript(userScript)
+        controller.add(
+            ConsoleMessageHandler(inspector: self, webViewId: webViewId),
+            name: Self.consoleHandlerName
+        )
+    }
+
+    @MainActor
+    private func injectConsoleMonitoringScript(_ wkWebView: WKWebView, webViewId: String) {
+        installConsoleHook(on: wkWebView.configuration.userContentController, webViewId: webViewId)
+        // Also evaluate immediately for already-loaded documents
+        wkWebView.evaluateJavaScript(buildConsoleMonitoringScript(), completionHandler: nil)
+    }
+
+    @MainActor
+    private func cleanupConsoleHook(from wkWebView: WKWebView) {
+        let controller = wkWebView.configuration.userContentController
+        controller.removeScriptMessageHandler(forName: Self.consoleHandlerName)
+        removeConsoleUserScripts(from: controller)
+    }
+
+    @MainActor
+    private func removeConsoleUserScripts(from controller: WKUserContentController) {
+        let existing = controller.userScripts
+        let preserved = existing.filter { !$0.source.contains(Self.consoleUserScriptMarker) }
+        guard preserved.count != existing.count else { return }
+        controller.removeAllUserScripts()
+        for script in preserved {
+            controller.addUserScript(script)
+        }
+    }
+
+    private func buildConsoleMonitoringScript() -> String {
         return """
+        \(Self.consoleUserScriptMarker)
         (function() {
-            try {
-                const result = \(script);
-                return result;
-            } catch (error) {
-                throw new Error('Script execution failed: ' + error.message);
+            if (window.__wkWebViewInspectorConsoleHooked) {
+                return;
+            }
+            window.__wkWebViewInspectorConsoleHooked = true;
+            var HANDLER = '\(Self.consoleHandlerName)';
+
+            function formatArg(arg) {
+                if (arg === undefined) return 'undefined';
+                if (arg === null) return 'null';
+                if (typeof arg === 'string') return arg;
+                if (typeof arg === 'object') {
+                    try {
+                        var seen = new WeakSet();
+                        return JSON.stringify(arg, function(_, val) {
+                            if (typeof val === 'object' && val !== null) {
+                                if (seen.has(val)) return '[Circular]';
+                                seen.add(val);
+                            }
+                            return val;
+                        });
+                    } catch (_) {
+                        return String(arg);
+                    }
+                }
+                return String(arg);
+            }
+
+            function post(level, args) {
+                try {
+                    if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers[HANDLER]) {
+                        var parts = [];
+                        for (var i = 0; i < args.length; i++) {
+                            parts.push(formatArg(args[i]));
+                        }
+                        window.webkit.messageHandlers[HANDLER].postMessage({
+                            level: level,
+                            message: parts.join(' '),
+                            timestamp: Date.now()
+                        });
+                    }
+                } catch (_) {}
+            }
+
+            var levels = [
+                ['log', 'log'],
+                ['warn', 'warning'],
+                ['error', 'error'],
+                ['info', 'info'],
+                ['debug', 'debug']
+            ];
+
+            for (var i = 0; i < levels.length; i++) {
+                (function(fnName, levelName) {
+                    var orig = console[fnName];
+                    if (typeof orig !== 'function') return;
+                    console[fnName] = function() {
+                        orig.apply(console, arguments);
+                        post(levelName, arguments);
+                    };
+                })(levels[i][0], levels[i][1]);
             }
         })();
         """
-    }
-
-    private func stringifyResult(_ result: Any) -> String {
-        if let string = result as? String {
-            return string
-        } else if let number = result as? NSNumber {
-            return number.stringValue
-        } else if result is NSNull {
-            return "null"
-        } else {
-            return String(describing: result)
-        }
     }
 }
 
 // MARK: - Console Message Handler
 
-private class ConsoleMessageHandler: NSObject, WKScriptMessageHandler {
-    weak var inspector: WebViewInspectorImpl?
+private final class ConsoleMessageHandler: NSObject, WKScriptMessageHandler {
+    private weak var inspector: WebViewInspectorImpl?
+    private let webViewId: String
 
-    init(inspector: WebViewInspectorImpl) {
+    init(inspector: WebViewInspectorImpl, webViewId: String) {
         self.inspector = inspector
+        self.webViewId = webViewId
+        super.init()
     }
 
-    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage
+    ) {
         guard let messageBody = message.body as? [String: Any],
               let levelString = messageBody["level"] as? String,
               let messageText = messageBody["message"] as? String,
@@ -407,23 +817,31 @@ private class ConsoleMessageHandler: NSObject, WKScriptMessageHandler {
             return
         }
 
+        let timestamp: Date
+        if let ms = messageBody["timestamp"] as? Double {
+            timestamp = Date(timeIntervalSince1970: ms / 1000.0)
+        } else {
+            timestamp = Date()
+        }
+
         let consoleMessage = WebViewInspectorConsoleMessage(
-            webViewId: "unknown", // Will be updated by the inspector
+            webViewId: webViewId,
             level: level,
             message: messageText,
-            timestamp: Date()
+            timestamp: timestamp
         )
 
-        inspector?.addConsoleLog("unknown", message: consoleMessage)
+        inspector?.addConsoleLog(webViewId, message: consoleMessage)
     }
 }
 
 // MARK: - Error Types
 
-public enum WebViewInspectorError: Error, LocalizedError {
+public enum WebViewInspectorError: Error, LocalizedError, Equatable {
     case noActiveWebView
     case scriptExecutionFailed(String)
     case invalidConfiguration
+    case notInitialized
 
     public var errorDescription: String? {
         switch self {
@@ -433,6 +851,8 @@ public enum WebViewInspectorError: Error, LocalizedError {
             return "Script execution failed: \(message)"
         case .invalidConfiguration:
             return "Invalid inspector configuration"
+        case .notInitialized:
+            return "WebViewInspector is not initialized"
         }
     }
 }

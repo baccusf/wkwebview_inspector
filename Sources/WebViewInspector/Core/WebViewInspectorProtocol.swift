@@ -2,87 +2,146 @@
 //  WebViewInspectorProtocol.swift
 //  WebViewInspector
 //
-//  Protocol definitions for WebView Inspector
+//  Protocol definitions for WebView Inspector (Combine + Delegate reactive interface)
 //
 
+import Combine
 import Foundation
+import WebKit
 
 // MARK: - WebView Inspector Protocol
 
-/// Main protocol for WebView Inspector functionality
+/// Main protocol for WebView Inspector functionality.
 public protocol WebViewInspectorProtocol: AnyObject {
 
-    // MARK: - Initialization
+    // MARK: - Configuration & State
 
-    /// Initialize inspector with configuration
+    /// Current inspector configuration.
+    var config: WebViewInspectorConfig { get }
+
+    /// Active WebView identifier (if any).
+    var activeWebViewId: String? { get }
+
+    /// Check if inspector overlay is visible.
+    var isVisible: Bool { get }
+
+    /// Check if inspector is enabled.
+    var isEnabled: Bool { get }
+
+    /// Whether newly registered WebViews and navigations automatically start network monitoring.
+    var isNetworkAutoStartEnabled: Bool { get }
+
+    // MARK: - Reactive Combine Publishers
+
+    var consoleLogsPublisher: AnyPublisher<[WebViewInspectorConsoleMessage], Never> { get }
+    var networkLogsPublisher: AnyPublisher<[WebViewInspectorNetworkLog], Never> { get }
+    var networkAutoStartPublisher: AnyPublisher<Bool, Never> { get }
+    var activeWebViewIdPublisher: AnyPublisher<String?, Never> { get }
+    var isVisiblePublisher: AnyPublisher<Bool, Never> { get }
+    var isEnabledPublisher: AnyPublisher<Bool, Never> { get }
+    var webViewsPublisher: AnyPublisher<[WebViewInspectorInstance], Never> { get }
+
+    // MARK: - Initialization & Lifecycle
+
+    /// Initialize inspector with configuration.
     func initialize(config: WebViewInspectorConfig)
+
+    /// Dispose inspector resources (idempotent).
+    func dispose()
 
     // MARK: - WebView Management
 
-    /// Register a WebView with the inspector
-    func registerWebView(_ id: String, webView: AnyObject, url: String?)
+    /// Prepare a `WKWebViewConfiguration` before creating `WKWebView` so console logs and
+    /// (optionally) network requests are captured from 0ms of the very first page load.
+    @MainActor
+    func prepareConfiguration(
+        _ configuration: WKWebViewConfiguration,
+        webViewId: String,
+        enableNetworkMonitoring: Bool?
+    )
 
-    /// Unregister a WebView from the inspector
+    /// Register a WebView with the inspector.
+    /// - Parameter enableNetworkMonitoring: Overrides auto-start for this WebView (`nil` follows `isNetworkAutoStartEnabled`).
+    func registerWebView(
+        _ id: String,
+        webView: AnyObject,
+        url: String?,
+        enableNetworkMonitoring: Bool?
+    )
+
+    /// Unregister a WebView from the inspector.
     func unregisterWebView(_ id: String)
 
-    /// Update WebView URL
+    /// Update WebView URL.
     func updateWebViewUrl(_ id: String, url: String?)
 
-    /// Set active WebView for inspector
+    /// Set active WebView for inspector.
     func setActiveWebView(_ id: String)
 
-    /// Get list of registered WebViews
+    /// Get list of registered WebViews.
     func getRegisteredWebViews() -> [WebViewInspectorInstance]
 
     // MARK: - Inspector Control
 
-    /// Show the inspector
     func show()
-
-    /// Hide the inspector
     func hide()
-
-    /// Toggle inspector visibility
     func toggle()
-
-    /// Check if inspector is visible
-    var isVisible: Bool { get }
+    func enable()
+    func disable()
+    func toggleEnabled()
 
     // MARK: - Console Management
 
-    /// Add console message to the inspector
     func addConsoleLog(_ webViewId: String, message: WebViewInspectorConsoleMessage)
-
-    /// Clear all console logs
+    func addConsoleLogs(_ webViewId: String, messages: [WebViewInspectorConsoleMessage])
     func clearConsoleLogs()
-
-    /// Get current console logs
     func getConsoleLogs() -> [WebViewInspectorConsoleMessage]
 
-    // MARK: - Script Execution
+    // MARK: - Network Monitoring
 
-    /// Execute JavaScript in the active WebView
+    func addNetworkLog(_ log: WebViewInspectorNetworkLog)
+    func clearNetworkLogs()
+    func getNetworkLogs() -> [WebViewInspectorNetworkLog]
+    func isNetworkMonitoringEnabled(for webViewId: String) -> Bool
+    @discardableResult
+    func enableNetworkMonitoring(for webViewId: String) async -> Bool
+    @discardableResult
+    func disableNetworkMonitoring(for webViewId: String) async -> Bool
+    func setNetworkAutoStart(_ enabled: Bool)
+
+    // MARK: - Script Execution & History
+
     func executeScript(_ script: String) async throws -> String?
-
-    /// Execute JavaScript with completion handler
     func executeScript(_ script: String, completion: @escaping (String?, Error?) -> Void)
+    var scriptHistoryManager: WebViewInspectorScriptHistoryManager { get }
+}
+
+// MARK: - Backward-Compatible Default Overloads
+
+public extension WebViewInspectorProtocol {
+    func registerWebView(_ id: String, webView: AnyObject, url: String?) {
+        registerWebView(id, webView: webView, url: url, enableNetworkMonitoring: nil)
+    }
 }
 
 // MARK: - WebView Inspector Delegate
 
-/// Delegate protocol for WebView Inspector events
+/// Delegate protocol for WebView Inspector events.
 public protocol WebViewInspectorDelegate: AnyObject {
 
-    /// Called when console logs are updated
+    /// Called when console logs are updated.
     func inspectorDidUpdateConsoleLogs(_ logs: [WebViewInspectorConsoleMessage])
 
-    /// Called when active WebView changes
+    /// Called when network logs are updated.
+    func inspectorDidUpdateNetworkLogs(_ logs: [WebViewInspectorNetworkLog])
+
+    /// Called when active WebView changes.
     func inspectorDidChangeActiveWebView(_ webViewId: String)
 
-    /// Called when inspector visibility changes
+    /// Called when inspector visibility changes.
     func inspectorDidChangeVisibility(_ isVisible: Bool)
 
-    /// Called when script is executed
+    /// Called when script is executed.
     func inspectorDidExecuteScript(_ script: String, result: String?, error: Error?)
 }
 
@@ -90,19 +149,13 @@ public protocol WebViewInspectorDelegate: AnyObject {
 
 public extension WebViewInspectorDelegate {
 
-    func inspectorDidUpdateConsoleLogs(_ logs: [WebViewInspectorConsoleMessage]) {
-        // Default empty implementation
-    }
+    func inspectorDidUpdateConsoleLogs(_ logs: [WebViewInspectorConsoleMessage]) {}
 
-    func inspectorDidChangeActiveWebView(_ webViewId: String) {
-        // Default empty implementation
-    }
+    func inspectorDidUpdateNetworkLogs(_ logs: [WebViewInspectorNetworkLog]) {}
 
-    func inspectorDidChangeVisibility(_ isVisible: Bool) {
-        // Default empty implementation
-    }
+    func inspectorDidChangeActiveWebView(_ webViewId: String) {}
 
-    func inspectorDidExecuteScript(_ script: String, result: String?, error: Error?) {
-        // Default empty implementation
-    }
+    func inspectorDidChangeVisibility(_ isVisible: Bool) {}
+
+    func inspectorDidExecuteScript(_ script: String, result: String?, error: Error?) {}
 }

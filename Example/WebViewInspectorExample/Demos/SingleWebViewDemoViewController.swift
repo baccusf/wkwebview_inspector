@@ -13,7 +13,7 @@ class SingleWebViewDemoViewController: UIViewController {
 
     // MARK: - Properties
 
-    private var webView: WKWebView!
+    private var webView: WKWebView?
     private let webViewId = "demo-webview"
 
     private let testURLs = [
@@ -44,6 +44,27 @@ class SingleWebViewDemoViewController: UIViewController {
     private func setupUI() {
         title = "Single WebView Demo"
         view.backgroundColor = UIColor.systemBackground
+
+        // Hidden 5-tap gesture trigger on navigation title view
+        let titleLabel = UILabel()
+        titleLabel.text = "Single WebView Demo (5x Tap)"
+        titleLabel.font = .systemFont(ofSize: 15, weight: .semibold)
+        titleLabel.addWebViewInspectorTapTrigger(tapCount: 5, window: 2.0, enabled: true)
+        navigationItem.titleView = titleLabel
+
+        let sheetButton = UIBarButtonItem(
+            image: UIImage(systemName: "rectangle.bottomhalf.inset.filled"),
+            style: .plain,
+            target: self,
+            action: #selector(presentEmbeddedSheet)
+        )
+        let floatingButton = UIBarButtonItem(
+            image: UIImage(systemName: "ladybug"),
+            style: .plain,
+            target: self,
+            action: #selector(toggleFloatingButton)
+        )
+        navigationItem.rightBarButtonItems = [sheetButton, floatingButton]
 
         // Add toolbar with controls
         setupToolbar()
@@ -105,48 +126,53 @@ class SingleWebViewDemoViewController: UIViewController {
     }
 
     private func setupWebView() {
+        // Initialize before creating WKWebView to support 0ms start-time capture
+        WebViewInspector.initializeDevelopment(
+            maxConsoleLogCount: 500,
+            enableScriptHistory: true,
+            enableNetworkMonitoring: true,
+            localizations: .current,
+            theme: .system,
+            debugMode: true
+        )
+
         let configuration = WKWebViewConfiguration()
+        // Pre-arm AT_DOCUMENT_START console & network capture before initial page load
+        WebViewInspector.prepare(configuration, webViewId: webViewId, enableNetworkMonitoring: true)
 
-        // Enable JavaScript
-        configuration.preferences.javaScriptEnabled = true
+        let wkWebView = WKWebView(frame: .zero, configuration: configuration)
+        wkWebView.navigationDelegate = self
+        wkWebView.translatesAutoresizingMaskIntoConstraints = false
+        webView = wkWebView
 
-        // Allow arbitrary loads for demo purposes
-        configuration.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
-
-        webView = WKWebView(frame: .zero, configuration: configuration)
-        webView.navigationDelegate = self
-        webView.translatesAutoresizingMaskIntoConstraints = false
-
-        view.addSubview(webView)
+        view.addSubview(wkWebView)
 
         // Get toolbar constraint
-        let toolbar = view.subviews.first { $0 is UIToolbar } as! UIToolbar
+        guard let toolbar = view.subviews.first(where: { $0 is UIToolbar }) as? UIToolbar else { return }
 
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-            webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            webView.bottomAnchor.constraint(equalTo: toolbar.topAnchor)
+            wkWebView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            wkWebView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            wkWebView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            wkWebView.bottomAnchor.constraint(equalTo: toolbar.topAnchor)
         ])
     }
 
     private func setupInspector() {
-        // Initialize WebViewInspector in development mode
-        WebViewInspector.initializeDevelopment(
-            maxConsoleLogCount: 500,
-            enableScriptHistory: true,
-            debugMode: true
+        guard let webView = webView else { return }
+
+        // Zero-wrapper registration with parameter-controlled URL KVO & start-time network capture
+        webView.registerInspector(
+            id: webViewId,
+            url: testURLs[0],
+            observeURL: true,
+            enableNetworkMonitoring: true
         )
-
-        // Register the WebView
-        WebViewInspector.registerWebView(webViewId, webView: webView, url: testURLs[0])
-
-        print("🚀 WebViewInspector initialized for single WebView demo")
-        print("📱 WebView registered with ID: \(webViewId)")
     }
 
     private func loadDefaultPage() {
-        guard let url = URL(string: testURLs[0]) else { return }
+        guard let webView = webView,
+              let url = URL(string: testURLs[0]) else { return }
         let request = URLRequest(url: url)
         webView.load(request)
 
@@ -157,19 +183,19 @@ class SingleWebViewDemoViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func goBack() {
-        if webView.canGoBack {
-            webView.goBack()
+        if webView?.canGoBack == true {
+            webView?.goBack()
         }
     }
 
     @objc private func goForward() {
-        if webView.canGoForward {
-            webView.goForward()
+        if webView?.canGoForward == true {
+            webView?.goForward()
         }
     }
 
     @objc private func refresh() {
-        webView.reload()
+        webView?.reload()
     }
 
     @objc private func showURLPicker() {
@@ -208,8 +234,21 @@ class SingleWebViewDemoViewController: UIViewController {
         print("🔍 Inspector toggled")
     }
 
+    @objc private func presentEmbeddedSheet() {
+        WebViewInspectorPanelViewController.presentSheet(from: self)
+    }
+
+    @objc private func toggleFloatingButton() {
+        if WebViewInspector.isFloatingButtonVisible {
+            WebViewInspector.hideFloatingButton()
+        } else {
+            WebViewInspector.showFloatingButton()
+        }
+    }
+
     private func loadURL(_ urlString: String) {
-        guard let url = URL(string: urlString) else { return }
+        guard let webView = webView,
+              let url = URL(string: urlString) else { return }
         let request = URLRequest(url: url)
         webView.load(request)
 

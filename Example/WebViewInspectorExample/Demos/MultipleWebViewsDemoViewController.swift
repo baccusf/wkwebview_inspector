@@ -13,8 +13,8 @@ class MultipleWebViewsDemoViewController: UIViewController {
 
     // MARK: - Properties
 
-    private var segmentedControl: UISegmentedControl!
-    private var containerView: UIView!
+    private var segmentedControl: UISegmentedControl?
+    private var containerView: UIView?
     private var webViews: [WKWebView] = []
     private var currentWebViewIndex: Int = 0
 
@@ -51,15 +51,17 @@ class MultipleWebViewsDemoViewController: UIViewController {
 
         // Create segmented control for tabs
         let tabTitles = webViewConfigs.map { $0.title }
-        segmentedControl = UISegmentedControl(items: tabTitles)
+        let segmentedControl = UISegmentedControl(items: tabTitles)
         segmentedControl.selectedSegmentIndex = 0
         segmentedControl.addTarget(self, action: #selector(tabChanged), for: .valueChanged)
         segmentedControl.translatesAutoresizingMaskIntoConstraints = false
+        self.segmentedControl = segmentedControl
 
         // Create container for WebViews
-        containerView = UIView()
+        let containerView = UIView()
         containerView.backgroundColor = UIColor.systemBackground
         containerView.translatesAutoresizingMaskIntoConstraints = false
+        self.containerView = containerView
 
         view.addSubview(segmentedControl)
         view.addSubview(containerView)
@@ -68,7 +70,7 @@ class MultipleWebViewsDemoViewController: UIViewController {
         setupToolbar()
 
         // Setup constraints
-        let toolbar = view.subviews.first { $0 is UIToolbar } as! UIToolbar
+        guard let toolbar = view.subviews.first(where: { $0 is UIToolbar }) as? UIToolbar else { return }
 
         NSLayoutConstraint.activate([
             segmentedControl.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 16),
@@ -146,7 +148,9 @@ class MultipleWebViewsDemoViewController: UIViewController {
     }
 
     private func setupWebViews() {
-        for (index, config) in webViewConfigs.enumerated() {
+        guard let containerView = containerView else { return }
+
+        for (index, _) in webViewConfigs.enumerated() {
             let configuration = WKWebViewConfiguration()
             configuration.preferences.javaScriptEnabled = true
 
@@ -199,6 +203,7 @@ class MultipleWebViewsDemoViewController: UIViewController {
     // MARK: - Actions
 
     @objc private func tabChanged() {
+        guard let segmentedControl = segmentedControl else { return }
         let newIndex = segmentedControl.selectedSegmentIndex
         switchToTab(newIndex)
     }
@@ -268,10 +273,8 @@ class MultipleWebViewsDemoViewController: UIViewController {
     }
 
     private func addSwitchLog() {
-        let config = webViewConfigs[currentWebViewIndex]
         let currentWebView = webViews[currentWebViewIndex]
-
-        let switchScript = "console.info('Switched to \\(config.title) tab - Inspector now monitoring this WebView');"
+        let switchScript = "console.info('Switched to \\(webViewConfigs[currentWebViewIndex].title) tab - Inspector now monitoring this WebView');"
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             currentWebView.evaluateJavaScript(switchScript) { result, error in
